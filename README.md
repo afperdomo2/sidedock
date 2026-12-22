@@ -44,8 +44,16 @@ make clean      # elimina artefactos de compilación del repositorio
 
 ```bash
 dbus-run-session -- bash -c \
-  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null || true; gnome-extensions enable rincon@felipe; wait'
+  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null || true; sleep 1; gnome-extensions enable rincon@felipe; wait'
 ```
+
+La pausa de 1 segundo entre deshabilitar y habilitar es necesaria en GNOME Shell
+50: el gestor de extensiones procesa el cambio de GSettings de forma asíncrona y
+un enable inmediato puede dejar la extensión en estado `INACTIVE`.
+
+Tras la primera instalación, GNOME Shell solo descubre la extensión nueva al
+iniciar. Para verla en el escritorio real, cierra sesión y vuelve a entrar en
+Wayland; en la sesión de desarrollo (`make dev`) aparece directamente.
 
 ## Probar con la sesión de desarrollo
 
@@ -56,7 +64,7 @@ crea `dbus-run-session`. De forma manual sería:
 ```bash
 ./install.sh
 dbus-run-session -- bash -c \
-  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions enable rincon@felipe; wait'
+  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null || true; sleep 1; gnome-extensions enable rincon@felipe; wait'
 ```
 
 La sesión `--devkit` abre una ventana anidada; los logs de la extensión aparecen
@@ -90,7 +98,7 @@ fase concreta:
 git checkout fase-1   # o fase-2, fase-3
 ./install.sh
 dbus-run-session -- bash -c \
-  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null; gnome-extensions enable rincon@felipe; wait'
+  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null; sleep 1; gnome-extensions enable rincon@felipe; wait'
 ```
 
 - **F1**: arrastra la barra desde `⠿` hasta una esquina; cierra la sesión de
