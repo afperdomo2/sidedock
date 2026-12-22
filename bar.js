@@ -3,7 +3,10 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {MediaController} from './media.js';
+
 const DEFAULT_MARGIN = 24;
+const INACTIVE_OPACITY = 96;
 
 /**
  * Floating bar: builds the actor, handles dragging from the grip and
@@ -12,6 +15,7 @@ const DEFAULT_MARGIN = 24;
 export class RinconBar {
     constructor(settings) {
         this._settings = settings;
+        this._destroyed = false;
         this._signals = [];
         this._dragging = false;
         this._dragOrigin = null;
@@ -43,6 +47,25 @@ export class RinconBar {
         }));
         this.actor.add_child(this._handle);
 
+        this._mediaBox = new St.BoxLayout({
+            style_class: 'rincon-media',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._prevButton = this._makeMediaButton(
+            'media-skip-backward-symbolic', 'Anterior', () => this._media?.previous());
+        this._playPauseButton = this._makeMediaButton(
+            'media-playback-start-symbolic', 'Reproducir o pausar',
+            () => this._media?.playPause());
+        this._nextButton = this._makeMediaButton(
+            'media-skip-forward-symbolic', 'Siguiente', () => this._media?.next());
+        this._mediaBox.add_child(this._prevButton);
+        this._mediaBox.add_child(this._playPauseButton);
+        this._mediaBox.add_child(this._nextButton);
+        this.actor.add_child(this._mediaBox);
+
+        this._media = new MediaController(state => this._updateMediaState(state));
+        this._updateMediaState(this._media.state);
+
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
         });
@@ -69,6 +92,42 @@ export class RinconBar {
 
     _connect(object, signal, callback) {
         this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _makeMediaButton(iconName, accessibleName, callback) {
+        const button = new St.Button({
+            style_class: 'rincon-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: accessibleName,
+            child: new St.Icon({
+                icon_name: iconName,
+                style_class: 'rincon-media-icon',
+                icon_size: 16,
+            }),
+        });
+        button.connect('clicked', () => callback());
+        return button;
+    }
+
+    _updateMediaState(state) {
+        if (this._destroyed || !this._mediaBox)
+            return;
+
+        const hasPlayer = state.hasPlayer;
+        for (const button of [
+            this._prevButton,
+            this._playPauseButton,
+            this._nextButton,
+        ]) {
+            button.reactive = hasPlayer;
+            button.opacity = hasPlayer ? 255 : INACTIVE_OPACITY;
+        }
+
+        this._playPauseButton.child.icon_name = hasPlayer && state.isPlaying
+            ? 'media-playback-pause-symbolic'
+            : 'media-playback-start-symbolic';
     }
 
     _getSize() {
@@ -232,6 +291,19 @@ export class RinconBar {
     }
 
     destroy() {
+        if (this._destroyed)
+            return;
+        this._destroyed = true;
+
+        if (this._media) {
+            this._media.destroy();
+            this._media = null;
+        }
+        this._mediaBox = null;
+        this._prevButton = null;
+        this._playPauseButton = null;
+        this._nextButton = null;
+
         for (const [object, id] of this._signals)
             object.disconnect(id);
         this._signals = [];

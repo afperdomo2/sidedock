@@ -54,6 +54,10 @@ habilitar la extensión, o reinicia la sesión de prueba.
 ## Uso
 
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento).
+- Los botones `⏮`, `⏯` y `⏭` controlan el reproductor activo por MPRIS
+  (Spotify, Chrome, VLC, etc.). El icono central muestra pausa mientras suena y
+  reproducción cuando está pausado. Si no hay reproductor, los botones quedan
+  atenuados y desactivados.
 - La barra no se sale del área visible del monitor y se recoloca si cambian los
   monitores o el área de trabajo.
 - Se oculta automáticamente cuando hay una ventana en pantalla completa.
@@ -72,7 +76,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 ## Estado por fases
 
 - **F1**: barra visible, arrastrable y con posición persistente.
-- **F2**: controles del reproductor (pendiente).
+- **F2**: controles del reproductor por MPRIS con estado en tiempo real.
 - **F3**: CPU y RAM (pendiente).
 
 ## Estructura
@@ -81,7 +85,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 |---|---|
 | `extension.js` | Ciclo de vida `enable()` / `disable()`. |
 | `bar.js` | Actor de la barra, arrastre, límites y GSettings. |
-| `media.js` | Cliente MPRIS por D-Bus (F2). |
+| `media.js` | Cliente MPRIS por D-Bus: reproductores, estado y controles. |
 | `stats.js` | Lectura asíncrona de `/proc` (F3). |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra. |

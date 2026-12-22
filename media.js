@@ -1,0 +1,262 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
+const MPRIS_PATH = '/org/mpris/MediaPlayer2';
+const MPRIS_PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
+
+const DBUS_NAME = 'org.freedesktop.DBus';
+const DBUS_PATH = '/org/freedesktop/DBus';
+const DBUS_IFACE = 'org.freedesktop.DBus';
+
+const PLAYING = 'Playing';
+
+/**
+ * Tracks MPRIS players on the session bus asynchronously and exposes the
+ * active player's playback state and transport controls.
+ */
+export class MediaController {
+    constructor(onStateChanged) {
+        this._onStateChanged = onStateChanged;
+        this._cancellable = new Gio.Cancellable();
+        this._destroyed = false;
+        this._players = new Map();
+        this._activeName = null;
+        this._sequence = 0;
+
+        this._nameOwnerId = Gio.DBus.session.signal_subscribe(
+            DBUS_NAME,
+            DBUS_IFACE,
+            'NameOwnerChanged',
+            DBUS_PATH,
+            null,
+            Gio.DBusSignalFlags.NONE,
+            (connection, sender, path, iface, signal, params) =>
+                this._onNameOwnerChanged(params));
+
+        this._listNames();
+    }
+
+    get state() {
+        const player = this._activeName ? this._players.get(this._activeName) : null;
+        return {
+            hasPlayer: Boolean(player?.proxy),
+            isPlaying: player?.playbackStatus === PLAYING,
+            playerName: player?.busName ?? null,
+        };
+    }
+
+    playPause() {
+        this._callActive('PlayPause');
+    }
+
+    next() {
+        this._callActive('Next');
+    }
+
+    previous() {
+        this._callActive('Previous');
+    }
+
+    _listNames() {
+        Gio.DBus.session.call(
+            DBUS_NAME,
+            DBUS_PATH,
+            DBUS_IFACE,
+            'ListNames',
+            null,
+            new GLib.VariantType('(as)'),
+            Gio.DBusCallFlags.NONE,
+            -1,
+            this._cancellable,
+            (connection, res) => {
+                if (this._destroyed)
+                    return;
+
+                try {
+                    const reply = connection.call_finish(res);
+                    const [names] = reply.deepUnpack();
+                    for (const name of names) {
+                        if (name.startsWith(MPRIS_PREFIX))
+                            this._addPlayer(name);
+                    }
+                } catch (e) {
+                    if (!this._destroyed)
+                        logError(e, '[rincon] Failed to list MPRIS players');
+                }
+            });
+    }
+
+    _onNameOwnerChanged(params) {
+        if (this._destroyed)
+            return;
+
+        const [name, oldOwner, newOwner] = params.deepUnpack();
+        if (!name.startsWith(MPRIS_PREFIX))
+            return;
+
+        if (newOwner)
+            this._addPlayer(name);
+        else
+            this._removePlayer(name);
+    }
+
+    _addPlayer(busName) {
+        if (this._players.has(busName))
+            return;
+
+        const entry = {
+            busName,
+            proxy: null,
+            propsId: 0,
+            playbackStatus: 'Stopped',
+            lastStatus: null,
+            lastActiveAt: 0,
+        };
+        this._players.set(busName, entry);
+
+        Gio.DBusProxy.new_for_bus(
+            Gio.BusType.SESSION,
+            Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+            null,
+            busName,
+            MPRIS_PATH,
+            MPRIS_PLAYER_IFACE,
+            this._cancellable,
+            (source, res) => {
+                if (this._destroyed)
+                    return;
+
+                let proxy;
+                try {
+                    proxy = Gio.DBusProxy.new_for_bus_finish(res);
+                } catch (e) {
+                    this._players.delete(busName);
+                    this._updateActive();
+                    if (!this._destroyed)
+                        console.warn(`[rincon] MPRIS proxy failed for ${busName}: ${e.message}`);
+                    return;
+                }
+
+                // The player may have disappeared while the proxy was being built.
+                const current = this._players.get(busName);
+                if (!current || current !== entry) {
+                    proxy.run_dispose();
+                    return;
+                }
+
+                entry.proxy = proxy;
+                entry.playbackStatus = this._readPlaybackStatus(proxy);
+                entry.propsId = proxy.connect('g-properties-changed', () => {
+                    if (this._destroyed)
+                        return;
+                    entry.playbackStatus = this._readPlaybackStatus(proxy);
+                    this._onPlayerChanged(entry);
+                });
+
+                this._onPlayerChanged(entry);
+            });
+    }
+
+    _removePlayer(busName) {
+        const entry = this._players.get(busName);
+        if (!entry)
+            return;
+
+        this._players.delete(busName);
+        this._disposeEntry(entry);
+
+        if (this._activeName === busName)
+            this._activeName = null;
+
+        this._updateActive();
+    }
+
+    _disposeEntry(entry) {
+        if (entry.proxy) {
+            if (entry.propsId) {
+                entry.proxy.disconnect(entry.propsId);
+                entry.propsId = 0;
+            }
+            entry.proxy.run_dispose();
+            entry.proxy = null;
+        }
+    }
+
+    _readPlaybackStatus(proxy) {
+        const variant = proxy.get_cached_property('PlaybackStatus');
+        const status = variant ? variant.unpack() : 'Stopped';
+        return typeof status === 'string' ? status : 'Stopped';
+    }
+
+    _onPlayerChanged(entry) {
+        if (entry.playbackStatus === PLAYING && entry.lastStatus !== PLAYING)
+            entry.lastActiveAt = ++this._sequence;
+        entry.lastStatus = entry.playbackStatus;
+        this._updateActive();
+    }
+
+    _updateActive() {
+        const ready = [...this._players.values()].filter(entry => entry.proxy);
+
+        // Prefer the player that started playing most recently.
+        const playing = ready
+            .filter(entry => entry.playbackStatus === PLAYING)
+            .sort((a, b) => b.lastActiveAt - a.lastActiveAt);
+
+        let active = playing[0] ?? null;
+        if (!active && this._activeName)
+            active = ready.find(entry => entry.busName === this._activeName) ?? null;
+        if (!active && ready.length)
+            active = ready.sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
+
+        this._activeName = active ? active.busName : null;
+        this._notify();
+    }
+
+    _notify() {
+        if (!this._destroyed)
+            this._onStateChanged?.(this.state);
+    }
+
+    _callActive(method) {
+        const entry = this._activeName ? this._players.get(this._activeName) : null;
+        if (!entry?.proxy || this._destroyed)
+            return;
+
+        entry.proxy.call(
+            method,
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            this._cancellable,
+            (proxy, res) => {
+                if (this._destroyed)
+                    return;
+                try {
+                    proxy.call_finish(res);
+                } catch (e) {
+                    console.warn(`[rincon] MPRIS ${method} failed: ${e.message}`);
+                }
+            });
+    }
+
+    destroy() {
+        if (this._destroyed)
+            return;
+
+        this._destroyed = true;
+        this._cancellable.cancel();
+
+        if (this._nameOwnerId) {
+            Gio.DBus.session.signal_unsubscribe(this._nameOwnerId);
+            this._nameOwnerId = 0;
+        }
+
+        for (const entry of this._players.values())
+            this._disposeEntry(entry);
+        this._players.clear();
+        this._activeName = null;
+        this._onStateChanged = null;
+    }
+}

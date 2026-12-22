@@ -24,3 +24,26 @@
     color: rgba(255, 255, 255, 0.72);
     font-size: 15px;
 }
+
+.rincon-media {
+    spacing: 2px;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    padding-left: 6px;
+}
+
+.rincon-button {
+    border-radius: 9px;
+    padding: 5px 7px;
+}
+
+.rincon-button:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-button:active {
+    background-color: rgba(255, 255, 255, 0.24);
+}
+
+.rincon-media-icon {
+    color: #ffffff;
+}
