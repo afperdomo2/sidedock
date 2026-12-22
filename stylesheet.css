@@ -1,0 +1,26 @@
+.rincon-bar {
+    background-color: rgba(28, 28, 32, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 5px 8px;
+    spacing: 4px;
+    color: #ffffff;
+}
+
+.rincon-bar.dragging {
+    background-color: rgba(42, 42, 48, 0.94);
+}
+
+.rincon-handle {
+    border-radius: 9px;
+    padding: 4px 6px;
+}
+
+.rincon-handle:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-handle-icon {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 15px;
+}

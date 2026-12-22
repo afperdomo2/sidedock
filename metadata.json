@@ -1,0 +1,10 @@
+{
+  "uuid": "rincon@felipe",
+  "name": "Rincón",
+  "description": "Barra flotante con controles de reproducción y estadísticas de CPU y RAM.",
+  "shell-version": [
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.rincon",
+  "version": 1
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.rincon"
+          path="/org/gnome/shell/extensions/rincon/">
+    <key name="x" type="i">
+      <default>0</default>
+      <summary>Horizontal position of the bar</summary>
+      <description>Left edge of the floating bar in stage coordinates.</description>
+    </key>
+    <key name="y" type="i">
+      <default>0</default>
+      <summary>Vertical position of the bar</summary>
+      <description>Top edge of the floating bar in stage coordinates.</description>
+    </key>
+    <key name="has-position" type="b">
+      <default>false</default>
+      <summary>Whether a saved position exists</summary>
+      <description>False until the user drags the bar for the first time.</description>
+    </key>
+  </schema>
+</schemalist>

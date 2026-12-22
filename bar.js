@@ -1,0 +1,256 @@
+import Clutter from 'gi://Clutter';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+const DEFAULT_MARGIN = 24;
+
+/**
+ * Floating bar: builds the actor, handles dragging from the grip and
+ * persists its position through GSettings.
+ */
+export class RinconBar {
+    constructor(settings) {
+        this._settings = settings;
+        this._signals = [];
+        this._dragging = false;
+        this._dragOrigin = null;
+        this._dragPointerOrigin = null;
+
+        this.actor = new St.BoxLayout({
+            name: 'rinconBar',
+            style_class: 'rincon-bar',
+            reactive: true,
+            track_hover: true,
+            x_expand: false,
+            y_expand: false,
+        });
+
+        this._handle = new St.Bin({
+            name: 'rinconHandle',
+            style_class: 'rincon-handle',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._handle.set_child(new St.Label({
+            text: '\u283f',
+            style_class: 'rincon-handle-icon',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this.actor.add_child(this._handle);
+
+        this._panGesture = new Clutter.PanGesture({
+            begin_threshold: 2,
+        });
+        this._connect(this._panGesture, 'recognize', () => this._onDragBegin());
+        this._connect(this._panGesture, 'pan-update', () => this._onDragUpdate());
+        this._connect(this._panGesture, 'end', () => this._onDragEnd());
+        this._connect(this._panGesture, 'cancel', () => this._onDragCancel());
+        this._handle.add_action(this._panGesture);
+
+        // Chrome tracks the actor so input regions stay in sync. With
+        // trackFullscreen the actor is hidden automatically while a
+        // fullscreen window is visible on the same monitor.
+        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true});
+
+        this._connect(global.display, 'workareas-changed',
+            () => this._onMonitorsOrWorkareasChanged());
+        this._connect(Main.layoutManager, 'monitors-changed',
+            () => this._onMonitorsOrWorkareasChanged());
+        this._connect(this.actor, 'notify::width', () => this._onSizeChanged());
+        this._connect(this.actor, 'notify::height', () => this._onSizeChanged());
+
+        this._restorePosition();
+    }
+
+    _connect(object, signal, callback) {
+        this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _getSize() {
+        let width = this.actor.width;
+        let height = this.actor.height;
+        if (!width || !height) {
+            const [, natWidth] = this.actor.get_preferred_width(-1);
+            const [, natHeight] = this.actor.get_preferred_height(natWidth);
+            width = width || natWidth;
+            height = height || natHeight;
+        }
+        return [width, height];
+    }
+
+    _getMonitorForRect(x, y, width, height) {
+        const monitors = Main.layoutManager.monitors;
+        if (!monitors.length)
+            return null;
+
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+
+        for (const monitor of monitors) {
+            if (cx >= monitor.x && cx < monitor.x + monitor.width &&
+                cy >= monitor.y && cy < monitor.y + monitor.height)
+                return monitor;
+        }
+
+        // Fall back to the monitor closest to the bar center.
+        let best = monitors[0];
+        let bestDistance = Infinity;
+        for (const monitor of monitors) {
+            const mx = monitor.x + monitor.width / 2;
+            const my = monitor.y + monitor.height / 2;
+            const distance = (cx - mx) ** 2 + (cy - my) ** 2;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = monitor;
+            }
+        }
+        return best;
+    }
+
+    _clampPosition(x, y) {
+        const [width, height] = this._getSize();
+        const monitor = this._getMonitorForRect(x, y, width, height);
+        if (!monitor)
+            return [x, y];
+
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const minX = area.x;
+        const minY = area.y;
+        const maxX = Math.max(minX, area.x + area.width - width);
+        const maxY = Math.max(minY, area.y + area.height - height);
+
+        return [
+            Math.round(Math.min(Math.max(x, minX), maxX)),
+            Math.round(Math.min(Math.max(y, minY), maxY)),
+        ];
+    }
+
+    _defaultPosition() {
+        const [width, height] = this._getSize();
+        const monitor = Main.layoutManager.primaryMonitor ??
+            Main.layoutManager.monitors[0];
+        if (!monitor)
+            return [0, 0];
+
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const x = area.x + Math.round((area.width - width) / 2);
+        const y = area.y + area.height - height - DEFAULT_MARGIN;
+        return this._clampPosition(x, y);
+    }
+
+    _restorePosition() {
+        if (this._settings.get_boolean('has-position')) {
+            const [x, y] = this._clampPosition(
+                this._settings.get_int('x'),
+                this._settings.get_int('y'));
+            this.actor.set_position(x, y);
+        } else {
+            const [x, y] = this._defaultPosition();
+            this.actor.set_position(x, y);
+        }
+    }
+
+    _savePosition() {
+        const x = Math.round(this.actor.x);
+        const y = Math.round(this.actor.y);
+        this._settings.set_int('x', x);
+        this._settings.set_int('y', y);
+        this._settings.set_boolean('has-position', true);
+    }
+
+    _onSizeChanged() {
+        if (this._dragging)
+            return;
+
+        const [x, y] = this._clampPosition(this.actor.x, this.actor.y);
+        if (x !== this.actor.x || y !== this.actor.y)
+            this.actor.set_position(x, y);
+    }
+
+    _onMonitorsOrWorkareasChanged() {
+        if (this._dragging)
+            return;
+
+        if (this._settings.get_boolean('has-position')) {
+            const [x, y] = this._clampPosition(
+                this._settings.get_int('x'),
+                this._settings.get_int('y'));
+            this.actor.set_position(x, y);
+            if (x !== this._settings.get_int('x') ||
+                y !== this._settings.get_int('y'))
+                this._savePosition();
+        } else {
+            const [x, y] = this._defaultPosition();
+            this.actor.set_position(x, y);
+        }
+    }
+
+    _onDragBegin() {
+        const origin = this._panGesture.get_begin_centroid_abs();
+        this._dragging = true;
+        this._dragOrigin = [this.actor.x, this.actor.y];
+        this._dragPointerOrigin = [origin.x, origin.y];
+        this.actor.add_style_class_name('dragging');
+    }
+
+    _onDragUpdate() {
+        if (!this._dragging || !this._dragOrigin)
+            return;
+
+        const pointer = this._panGesture.get_centroid_abs();
+        const x = this._dragOrigin[0] + (pointer.x - this._dragPointerOrigin[0]);
+        const y = this._dragOrigin[1] + (pointer.y - this._dragPointerOrigin[1]);
+        const [clampedX, clampedY] = this._clampPosition(x, y);
+        this.actor.set_position(clampedX, clampedY);
+    }
+
+    _onDragEnd() {
+        this._finishDrag();
+    }
+
+    _onDragCancel() {
+        this._finishDrag();
+    }
+
+    _finishDrag() {
+        if (!this._dragging)
+            return;
+
+        this._dragging = false;
+        this._dragOrigin = null;
+        this._dragPointerOrigin = null;
+        this.actor.remove_style_class_name('dragging');
+
+        const [x, y] = this._clampPosition(this.actor.x, this.actor.y);
+        this.actor.set_position(x, y);
+        this._savePosition();
+    }
+
+    destroy() {
+        for (const [object, id] of this._signals)
+            object.disconnect(id);
+        this._signals = [];
+
+        if (this._handle && this._panGesture) {
+            try {
+                this._handle.remove_action(this._panGesture);
+            } catch {
+                // The actor may already be destroyed.
+            }
+        }
+        this._panGesture = null;
+        this._handle = null;
+
+        if (this.actor) {
+            Main.layoutManager.removeChrome(this.actor);
+            this.actor.destroy();
+            this.actor = null;
+        }
+        this._settings = null;
+    }
+}
