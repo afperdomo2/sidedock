@@ -4,6 +4,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {MediaController} from './media.js';
+import {StatsMonitor} from './stats.js';
 
 const DEFAULT_MARGIN = 24;
 const INACTIVE_OPACITY = 96;
@@ -65,6 +66,33 @@ export class RinconBar {
 
         this._media = new MediaController(state => this._updateMediaState(state));
         this._updateMediaState(this._media.state);
+
+        this._statsBox = new St.BoxLayout({
+            style_class: 'rincon-stats',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._cpuLabel = new St.Label({
+            text: 'CPU --%',
+            style_class: 'rincon-stat',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._ramLabel = new St.Label({
+            text: 'RAM --',
+            style_class: 'rincon-stat',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._statsSeparator = new St.Label({
+            text: '\u2502',
+            style_class: 'rincon-separator',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._statsBox.add_child(this._cpuLabel);
+        this._statsBox.add_child(this._statsSeparator);
+        this._statsBox.add_child(this._ramLabel);
+        this.actor.add_child(this._statsBox);
+
+        this._stats = new StatsMonitor(state => this._updateStats(state));
+        this._updateStats(this._stats.state);
 
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
@@ -128,6 +156,16 @@ export class RinconBar {
         this._playPauseButton.child.icon_name = hasPlayer && state.isPlaying
             ? 'media-playback-pause-symbolic'
             : 'media-playback-start-symbolic';
+    }
+
+    _updateStats(state) {
+        if (this._destroyed || !this._statsBox)
+            return;
+
+        this._cpuLabel.text = state.cpuPercent === null
+            ? 'CPU --%'
+            : `CPU ${Math.round(state.cpuPercent)}%`;
+        this._ramLabel.text = `RAM ${state.memoryText}`;
     }
 
     _getSize() {
@@ -303,6 +341,15 @@ export class RinconBar {
         this._prevButton = null;
         this._playPauseButton = null;
         this._nextButton = null;
+
+        if (this._stats) {
+            this._stats.destroy();
+            this._stats = null;
+        }
+        this._statsBox = null;
+        this._cpuLabel = null;
+        this._ramLabel = null;
+        this._statsSeparator = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);

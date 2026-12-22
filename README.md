@@ -28,28 +28,62 @@ El script compila el esquema GSettings y copia la extensión en
 
 ## Probar con la sesión de desarrollo
 
-Desde la raíz del repositorio:
+Instala la versión actual y lanza la sesión de prueba habilitando la extensión
+dentro del mismo bus D-Bus efímero que crea `dbus-run-session`:
+
+```bash
+./install.sh
+dbus-run-session -- bash -c \
+  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions enable rincon@felipe; wait'
+```
+
+La sesión `--devkit` abre una ventana anidada; los logs de la extensión aparecen
+en esa misma terminal (busca `[rincon]` o `JS ERROR`). También puedes lanzarla
+como indica el flujo original:
 
 ```bash
 dbus-run-session gnome-shell --devkit --wayland
 ```
 
-En otra terminal, apuntando al mismo bus D-Bus de la sesión de prueba, habilita la
-extensión:
+y, desde otra terminal, ejecutar `gnome-extensions enable rincon@felipe` (esa
+terminal usa el bus de tu sesión real, pero comparte la configuración dconf, así
+que la extensión también queda habilitada para la sesión de prueba).
+
+Para ver los logs del GNOME Shell de tu sesión real:
 
 ```bash
-gnome-extensions enable rincon@felipe
+journalctl --user -f -o cat /usr/bin/gnome-shell | grep -E '\[rincon\]|JS ERROR'
 ```
 
-Para ver los logs de la sesión de prueba:
+Para recargar cambios: deshabilita y vuelve a habilitar la extensión
+(`gnome-extensions disable rincon@felipe && gnome-extensions enable rincon@felipe`)
+o reinicia la sesión de prueba.
+
+### Probar cada fase
+
+Cada fase está etiquetada en Git (`fase-1`, `fase-2`, `fase-3`). Para probar una
+fase concreta:
 
 ```bash
-journalctl --user -f -o cat /usr/bin/gnome-shell
+git checkout fase-1   # o fase-2, fase-3
+./install.sh
+dbus-run-session -- bash -c \
+  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null; gnome-extensions enable rincon@felipe; wait'
 ```
 
-Si la sesión `--devkit` se lanzó con `dbus-run-session`, los logs también aparecen
-en la terminal donde se ejecutó. Para recargar cambios: deshabilita y vuelve a
-habilitar la extensión, o reinicia la sesión de prueba.
+- **F1**: arrastra la barra desde `⠿` hasta una esquina; cierra la sesión de
+  prueba y vuelve a lanzarla. La barra debe aparecer en la misma posición y no
+  debe poder salirse de la pantalla. Prueba también con un video en pantalla
+  completa: la barra debe ocultarse.
+- **F2**: con Chrome (video de YouTube), VLC o Spotify reproduciendo algo, pulsa
+  `⏯` en la barra: el video debe pausarse o reanudarse y el icono debe cambiar
+  entre pausa y reproducción. Prueba `⏮` y `⏭`. Sin reproductor abierto, los tres
+  botones deben verse atenuados y no responder.
+- **F3**: compara `CPU` y `RAM` con el Monitor del sistema mientras la barra se
+  actualiza cada 2 segundos. La CPU puede variar ligeramente por el muestreo,
+  pero debe seguir la misma tendencia; la RAM debe coincidir con la memoria usada.
+
+Al terminar, vuelve a la rama principal: `git checkout main`.
 
 ## Uso
 
@@ -58,6 +92,9 @@ habilitar la extensión, o reinicia la sesión de prueba.
   (Spotify, Chrome, VLC, etc.). El icono central muestra pausa mientras suena y
   reproducción cuando está pausado. Si no hay reproductor, los botones quedan
   atenuados y desactivados.
+- Las etiquetas `CPU` y `RAM` se actualizan cada 2 segundos leyendo `/proc/stat`
+  y `/proc/meminfo` de forma asíncrona. La CPU es el porcentaje de uso desde la
+  lectura anterior y la RAM es la memoria usada (`MemTotal - MemAvailable`).
 - La barra no se sale del área visible del monitor y se recoloca si cambian los
   monitores o el área de trabajo.
 - Se oculta automáticamente cuando hay una ventana en pantalla completa.
@@ -77,7 +114,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 
 - **F1**: barra visible, arrastrable y con posición persistente.
 - **F2**: controles del reproductor por MPRIS con estado en tiempo real.
-- **F3**: CPU y RAM (pendiente).
+- **F3**: CPU y RAM leídas de `/proc` cada 2 segundos de forma asíncrona.
 
 ## Estructura
 
@@ -86,7 +123,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `extension.js` | Ciclo de vida `enable()` / `disable()`. |
 | `bar.js` | Actor de la barra, arrastre, límites y GSettings. |
 | `media.js` | Cliente MPRIS por D-Bus: reproductores, estado y controles. |
-| `stats.js` | Lectura asíncrona de `/proc` (F3). |
+| `stats.js` | Lectura asíncrona de `/proc/stat` y `/proc/meminfo`. |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra. |
 | `install.sh` | Instalación local para pruebas. |

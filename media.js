@@ -131,8 +131,10 @@ export class MediaController {
                 try {
                     proxy = Gio.DBusProxy.new_for_bus_finish(res);
                 } catch (e) {
-                    this._players.delete(busName);
-                    this._updateActive();
+                    if (this._players.get(busName) === entry) {
+                        this._players.delete(busName);
+                        this._updateActive();
+                    }
                     if (!this._destroyed)
                         console.warn(`[rincon] MPRIS proxy failed for ${busName}: ${e.message}`);
                     return;
