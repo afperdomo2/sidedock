@@ -20,16 +20,38 @@ gnome-shell --version
 ## Instalación
 
 ```bash
-./install.sh
+make install
 ```
 
-El script compila el esquema GSettings y copia la extensión en
+Equivale a `./install.sh`: compila el esquema GSettings y copia la extensión en
 `~/.local/share/gnome-shell/extensions/rincon@felipe/`.
+
+## Comandos con Make
+
+```bash
+make            # muestra la ayuda
+make install    # compila el esquema e instala la extensión
+make dev        # instala y abre la sesión de desarrollo con la extensión habilitada
+make logs       # sigue los logs de Rincón en la sesión real de GNOME Shell
+make enable     # habilita la extensión en la sesión actual
+make disable    # deshabilita la extensión en la sesión actual
+make uninstall  # deshabilita y elimina la extensión instalada
+make schema     # compila solo el esquema GSettings en schemas/
+make clean      # elimina artefactos de compilación del repositorio
+```
+
+`make dev` ejecuta el equivalente a:
+
+```bash
+dbus-run-session -- bash -c \
+  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null || true; gnome-extensions enable rincon@felipe; wait'
+```
 
 ## Probar con la sesión de desarrollo
 
-Instala la versión actual y lanza la sesión de prueba habilitando la extensión
-dentro del mismo bus D-Bus efímero que crea `dbus-run-session`:
+La forma más directa es `make dev`, que instala la versión actual y lanza la
+sesión de prueba habilitando la extensión dentro del mismo bus D-Bus efímero que
+crea `dbus-run-session`. De forma manual sería:
 
 ```bash
 ./install.sh
