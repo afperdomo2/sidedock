@@ -1,7 +1,7 @@
 {
   "uuid": "rincon@felipe",
   "name": "Rincón",
-  "description": "Barra flotante con reproductor, volumen del sistema y estadísticas de CPU, RAM y SWAP.",
+  "description": "Barra flotante con reproductor, volumen del sistema, estadísticas de CPU, RAM y SWAP y control de Docker.",
   "shell-version": [
     "50"
   ],

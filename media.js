@@ -231,10 +231,11 @@ export class MediaController {
         const rawArtUrl = unwrap(metadata['mpris:artUrl']);
 
         entry.title = typeof rawTitle === 'string' ? rawTitle : '';
-        if (Array.isArray(rawArtist))
-            entry.artist = rawArtist.filter(value => typeof value === 'string').join(', ');
-        else
-            entry.artist = typeof rawArtist === 'string' ? rawArtist : '';
+        const artists = Array.isArray(rawArtist) ? rawArtist : [rawArtist];
+        entry.artist = artists
+            .map(value => unwrap(value))
+            .filter(value => typeof value === 'string' && value.length > 0)
+            .join(', ');
         entry.artUrl = typeof rawArtUrl === 'string' ? rawArtUrl : '';
     }
 

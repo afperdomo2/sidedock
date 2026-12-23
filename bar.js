@@ -6,6 +6,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {DockerMonitor, formatBytes} from './docker.js';
+import {DockerPopup} from './dockerPopup.js';
 import {MediaController} from './media.js';
 import {StatsMonitor} from './stats.js';
 import {VolumeController, VOLUME_STEP} from './volume.js';
@@ -48,6 +50,7 @@ export class RinconBar {
     constructor(settings) {
         this._settings = settings;
         this._destroyed = false;
+        this._actorDisposed = false;
         this._signals = [];
         this._dragging = false;
         this._handleHovered = false;
@@ -240,6 +243,34 @@ export class RinconBar {
         this._statsBox.add_child(this._swapChip.box);
         this._bottomRow.add_child(this._statsBox);
 
+        this._bottomSeparator = new St.Label({
+            text: '\u2502',
+            style_class: 'rincon-separator',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._bottomRow.add_child(this._bottomSeparator);
+
+        const dockerChip = new St.BoxLayout({
+            style_class: 'rincon-docker-chip',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        dockerChip.add_child(localIcon('docker-symbolic.svg', 14, 'rincon-stat-icon'));
+        this._dockerLabel = new St.Label({
+            text: 'Docker --',
+            style_class: 'rincon-stat',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        dockerChip.add_child(this._dockerLabel);
+        this._dockerButton = new St.Button({
+            style_class: 'rincon-button rincon-docker-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Docker',
+            child: dockerChip,
+        });
+        this._bottomRow.add_child(this._dockerButton);
+
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
         });
@@ -260,6 +291,13 @@ export class RinconBar {
             () => this._onMonitorsOrWorkareasChanged());
         this._connect(this.actor, 'notify::width', () => this._onSizeChanged());
         this._connect(this.actor, 'notify::height', () => this._onSizeChanged());
+        this.actor.connect('destroy', () => {
+            this._actorDisposed = true;
+            if (this._equalizerTimerId) {
+                GLib.source_remove(this._equalizerTimerId);
+                this._equalizerTimerId = 0;
+            }
+        });
 
         this._volumeController = new VolumeController(state => this._updateVolumeState(state));
         this._updateVolumeState(this._volumeController.state);
@@ -269,6 +307,13 @@ export class RinconBar {
 
         this._stats = new StatsMonitor(state => this._updateStats(state));
         this._updateStats(this._stats.state);
+
+        this._dockerMonitor = new DockerMonitor(state => this._updateDockerState(state));
+        this._dockerPopup = new DockerPopup(
+            this._dockerButton, this._dockerMonitor,
+            () => this._dockerMonitor?.refresh());
+        this._dockerButton.connect('clicked', () => this._dockerPopup?.toggle());
+        this._updateDockerState(this._dockerMonitor.state);
 
         this._restorePosition();
         this._updateCursor();
@@ -332,7 +377,7 @@ export class RinconBar {
     }
 
     _drawProgressBar(area, chip) {
-        if (this._destroyed)
+        if (this._destroyed || this._actorDisposed)
             return;
         const [width, height] = area.get_surface_size();
         const cr = area.get_context();
@@ -354,7 +399,7 @@ export class RinconBar {
     }
 
     _drawEqualizer(area) {
-        if (this._destroyed)
+        if (this._destroyed || this._actorDisposed)
             return;
         const [width, height] = area.get_surface_size();
         const cr = area.get_context();
@@ -382,7 +427,7 @@ export class RinconBar {
     }
 
     _drawVolumeTrack(area) {
-        if (this._destroyed)
+        if (this._destroyed || this._actorDisposed)
             return;
         const [width, height] = area.get_surface_size();
         const cr = area.get_context();
@@ -419,7 +464,8 @@ export class RinconBar {
     }
 
     _updateVolumeState(state) {
-        if (this._destroyed || !this._volumeButton)
+        if (this._destroyed || this._actorDisposed || !this._volumeButton?.child ||
+            !this._volumeTrack)
             return;
 
         this._volume = state.volume;
@@ -530,6 +576,10 @@ export class RinconBar {
                 GLib.PRIORITY_DEFAULT,
                 EQUALIZER_INTERVAL_MS,
                 () => {
+                    if (this._destroyed || this._actorDisposed) {
+                        this._equalizerTimerId = 0;
+                        return GLib.SOURCE_REMOVE;
+                    }
                     this._equalizerPhase += 0.5;
                     this._equalizer?.queue_repaint();
                     return GLib.SOURCE_CONTINUE;
@@ -542,7 +592,8 @@ export class RinconBar {
     }
 
     _updateMediaState(state) {
-        if (this._destroyed || !this._mediaBox)
+        if (this._destroyed || this._actorDisposed || !this._mediaBox ||
+            !this._playPauseButton?.child || !this._titleLabel || !this._artistLabel)
             return;
 
         const hasPlayer = state.hasPlayer;
@@ -572,7 +623,8 @@ export class RinconBar {
     }
 
     _updateStats(state) {
-        if (this._destroyed || !this._statsBox)
+        if (this._destroyed || this._actorDisposed || !this._statsBox ||
+            !this._cpuChip?.value || !this._ramChip?.value || !this._swapChip?.value)
             return;
 
         this._cpuChip.value.text = state.cpuPercent === null
@@ -588,6 +640,23 @@ export class RinconBar {
         this._swapChip.value.text = state.swapText;
         this._swapChip.percent = state.swapPercent ?? 0;
         this._swapChip.bar.queue_repaint();
+    }
+
+    _updateDockerState(state) {
+        if (this._destroyed || this._actorDisposed || !this._dockerLabel ||
+            !this._dockerButton)
+            return;
+
+        if (state.available) {
+            this._dockerLabel.text = `Docker ${state.activeCount} · ` +
+                `${formatBytes(state.memoryBytes)} · ${formatBytes(state.diskBytes)}`;
+            this._dockerButton.accessible_name = `Docker: ${state.activeCount} contenedores activos, ` +
+                `${formatBytes(state.memoryBytes)} de RAM, ${formatBytes(state.diskBytes)} en disco`;
+        } else {
+            this._dockerLabel.text = 'Docker --';
+            this._dockerButton.accessible_name = 'Docker no disponible';
+        }
+        this._dockerPopup?.setState(state);
     }
 
     _updateCursor() {
@@ -823,6 +892,18 @@ export class RinconBar {
         this._cpuChip = null;
         this._ramChip = null;
         this._swapChip = null;
+
+        if (this._dockerMonitor) {
+            this._dockerMonitor.destroy();
+            this._dockerMonitor = null;
+        }
+        if (this._dockerPopup) {
+            this._dockerPopup.destroy();
+            this._dockerPopup = null;
+        }
+        this._dockerButton = null;
+        this._dockerLabel = null;
+        this._bottomSeparator = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);

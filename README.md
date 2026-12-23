@@ -2,8 +2,9 @@
 
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra desde
 el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla el
-reproductor activo (carátula, controles, ecualizador y volumen del sistema) y
-muestra CPU, RAM y SWAP con iconos y mini-barras.
+reproductor activo (carátula, controles, ecualizador y volumen del sistema),
+muestra CPU, RAM y SWAP con iconos y mini-barras y vigila Docker (contenedores
+activos, RAM y disco) con un panel para iniciar, detener y reiniciar contenedores.
 
 > Nombre provisional. UUID de la extensión: `rincon@felipe`.
 
@@ -129,6 +130,13 @@ make dev
   mientras la barra se actualiza cada 2 segundos. La CPU puede variar ligeramente
   por el muestreo, pero debe seguir la misma tendencia; la RAM y la SWAP deben
   coincidir con la memoria usada.
+- **F4**: reproduce música y comprueba la carátula, el título/artista y el
+  ecualizador animado; ajusta el volumen con la barra o la rueda del ratón y
+  silencia con el icono de altavoz. Sin reproductor, los controles quedan
+  atenuados y la carátula muestra el icono musical.
+- **F5**: con Docker corriendo, el bloque `Docker` muestra contenedores activos,
+  RAM y disco. Al hacer clic se abre la lista; prueba **Parar**, **Iniciar** y
+  **Reiniciar** con un contenedor que puedas detener.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
@@ -151,6 +159,12 @@ las estadísticas del sistema.
   asíncrona. La CPU es el porcentaje de uso desde la lectura anterior, la RAM es
   la memoria usada (`MemTotal - MemAvailable`) y la SWAP es la swap usada
   (`SwapTotal - SwapFree`).
+- **Docker**: muestra contenedores activos, RAM usada por los contenedores en
+  ejecución y espacio total en disco (imágenes, contenedores, volúmenes y caché
+  de build). Al hacer clic se abre un panel con la lista de contenedores y
+  botones **Parar**, **Iniciar** y **Reiniciar**. Habla con la API de Docker por
+  el socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando
+  `docker`; si Docker no está disponible muestra `Docker --` sin errores.
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
 - La barra no se sale del monitor y puede arrastrarse encima del dock (se limita
@@ -176,6 +190,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 - **F3**: CPU, RAM y SWAP leídas de `/proc` cada 2 segundos de forma asíncrona.
 - **F4**: carátula, título/artista, ecualizador, volumen del sistema (Gvc),
   iconos y mini-barras de CPU/RAM/SWAP y layout de dos filas.
+- **F5**: cliente Docker por socket Unix, métricas de contenedores activos, RAM,
+  disco y panel de acciones para contenedores.
 
 ## Estructura
 
@@ -186,7 +202,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `media.js` | Cliente MPRIS por D-Bus: reproductores, metadatos y controles. |
 | `volume.js` | Volumen del sistema mediante Gvc. |
 | `stats.js` | Lectura asíncrona de `/proc/stat` y `/proc/meminfo`. |
+| `docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
+| `dockerPopup.js` | Panel de contenedores con acciones de inicio/parada/reinicio. |
 | `icons/` | Iconos SVG symbolic propios (CPU, RAM, SWAP, Docker). |
 | `schemas/` | Esquema GSettings de la extensión. |
-| `stylesheet.css` | Estilos de la barra. |
+| `stylesheet.css` | Estilos de la barra y del panel de Docker. |
 | `install.sh` | Instalación local para pruebas. |
