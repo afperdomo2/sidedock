@@ -9,8 +9,6 @@ import {StatsMonitor} from './stats.js';
 const DEFAULT_MARGIN = 24;
 const INACTIVE_OPACITY = 96;
 const HANDLE_DOTS = '\u283f';
-const HANDLE_OPEN_HAND = '\u270b';
-const HANDLE_GRAB_HAND = '\u270a';
 
 /**
  * Floating bar: builds the actor, handles dragging from the grip and
@@ -55,7 +53,7 @@ export class RinconBar {
         this._handle.set_child(this._handleLabel);
         this._connect(this._handle, 'notify::hover', () => {
             this._handleHovered = this._handle.hover;
-            this._updateHandleLabel();
+            this._updateCursor();
         });
         this.actor.add_child(this._handle);
 
@@ -139,6 +137,7 @@ export class RinconBar {
         this._connect(this.actor, 'notify::height', () => this._onSizeChanged());
 
         this._restorePosition();
+        this._updateCursor();
     }
 
     _connect(object, signal, callback) {
@@ -192,25 +191,22 @@ export class RinconBar {
         this._swapLabel.text = `SWAP ${state.swapText}`;
     }
 
-    _updateHandleLabel() {
-        if (!this._handleLabel)
+    _updateCursor() {
+        if (this._destroyed || !this._handle)
             return;
 
-        let text = HANDLE_DOTS;
-        let isHand = false;
+        let handleCursor = Clutter.CursorType.DEFAULT;
+        let actorCursor = Clutter.CursorType.DEFAULT;
         if (this._dragging) {
-            text = HANDLE_GRAB_HAND;
-            isHand = true;
+            handleCursor = Clutter.CursorType.GRABBING;
+            actorCursor = Clutter.CursorType.GRABBING;
         } else if (this._handleHovered) {
-            text = HANDLE_OPEN_HAND;
-            isHand = true;
+            handleCursor = Clutter.CursorType.GRAB;
         }
 
-        this._handleLabel.text = text;
-        if (isHand)
-            this._handleLabel.add_style_class_name('rincon-handle-hand');
-        else
-            this._handleLabel.remove_style_class_name('rincon-handle-hand');
+        this._handle.set_cursor_type(handleCursor);
+        if (this.actor)
+            this.actor.set_cursor_type(actorCursor);
     }
 
     _getSize() {
@@ -226,10 +222,14 @@ export class RinconBar {
     }
 
     _getWorkAreas() {
-        return Main.layoutManager.monitors.map(monitor => {
-            const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-            return {x: area.x, y: area.y, width: area.width, height: area.height};
-        });
+        // Use full monitor bounds instead of the work area so the bar can be
+        // dragged over the dock (the work area excludes the dock strut).
+        return Main.layoutManager.monitors.map(monitor => ({
+            x: monitor.x,
+            y: monitor.y,
+            width: monitor.width,
+            height: monitor.height,
+        }));
     }
 
     _clampToAreas(x, y, width, height, areas) {
@@ -338,7 +338,7 @@ export class RinconBar {
         this._dragSize = this._getSize();
         this._dragAreas = this._getWorkAreas();
         this.actor.add_style_class_name('dragging');
-        this._updateHandleLabel();
+        this._updateCursor();
     }
 
     _onDragUpdate() {
@@ -371,7 +371,7 @@ export class RinconBar {
         this._dragSize = null;
         this._dragAreas = null;
         this.actor.remove_style_class_name('dragging');
-        this._updateHandleLabel();
+        this._updateCursor();
 
         const [x, y] = this._clampPosition(this.actor.x, this.actor.y);
         this.actor.set_position(x, y);

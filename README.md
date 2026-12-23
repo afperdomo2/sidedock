@@ -31,25 +31,40 @@ Equivale a `./install.sh`: compila el esquema GSettings y copia la extensión en
 ```bash
 make            # muestra la ayuda
 make install    # compila el esquema e instala la extensión
-make dev        # instala y abre la sesión de desarrollo con la extensión habilitada
+make dev        # instala y abre la sesión de desarrollo aislada con la extensión habilitada
+make dev-stop   # cierra la sesión de desarrollo abierta
 make logs       # sigue los logs de Rincón en la sesión real de GNOME Shell
-make enable     # habilita la extensión en la sesión actual
+make enable     # fuerza la extensión activa en la sesión actual
 make disable    # deshabilita la extensión en la sesión actual
+make reload     # recarga estilos y estado (no recarga cambios de JS)
 make uninstall  # deshabilita y elimina la extensión instalada
 make schema     # compila solo el esquema GSettings en schemas/
 make clean      # elimina artefactos de compilación del repositorio
 ```
 
-`make dev` ejecuta el equivalente a:
+`make dev` cierra cualquier devkit anterior y ejecuta el equivalente a:
 
 ```bash
+GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$(mktemp -d)" \
 dbus-run-session -- bash -c \
-  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null || true; sleep 1; gnome-extensions enable rincon@felipe; wait'
+  'gnome-shell --devkit --wayland --mode=ubuntu & sleep 8; gnome-extensions enable rincon@felipe; wait'
 ```
 
-La pausa de 1 segundo entre deshabilitar y habilitar es necesaria en GNOME Shell
-50: el gestor de extensiones procesa el cambio de GSettings de forma asíncrona y
-un enable inmediato puede dejar la extensión en estado `INACTIVE`.
+La sesión de desarrollo usa su propia configuración GSettings temporal, así que
+no modifica la configuración ni las extensiones habilitadas de tu sesión real.
+En esa configuración aislada se coloca el dock abajo (`dock-position 'BOTTOM'`) y
+compacto (`extend-height false`) para que la ventana de desarrollo se parezca a
+tu escritorio.
+
+**Importante sobre recargar cambios:** GNOME Shell 50 carga las extensiones con
+`import()` y GJS cachea los módulos ES durante toda la vida del proceso. Por eso
+`disable` + `enable` no recarga cambios en `.js`: destruye la barra y vuelve a
+crear la versión vieja desde la caché. Para ver cambios de código:
+
+- En la sesión real: cierra sesión y vuelve a entrar en Wayland.
+- En desarrollo: `make dev` (proceso nuevo); `make dev-stop` cierra el devkit actual.
+
+`make reload` solo sirve para recargar estilos CSS o forzar el estado activo.
 
 Tras la primera instalación, GNOME Shell solo descubre la extensión nueva al
 iniciar. Para verla en el escritorio real, cierra sesión y vuelve a entrar en
@@ -58,13 +73,15 @@ Wayland; en la sesión de desarrollo (`make dev`) aparece directamente.
 ## Probar con la sesión de desarrollo
 
 La forma más directa es `make dev`, que instala la versión actual y lanza la
-sesión de prueba habilitando la extensión dentro del mismo bus D-Bus efímero que
-crea `dbus-run-session`. De forma manual sería:
+sesión de prueba aislada habilitando la extensión dentro del mismo bus D-Bus
+efímero que crea `dbus-run-session`. De forma manual sería:
 
 ```bash
 ./install.sh
+DEV_CONFIG=$(mktemp -d)
+GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$DEV_CONFIG" \
 dbus-run-session -- bash -c \
-  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null || true; sleep 1; gnome-extensions enable rincon@felipe; wait'
+  'gnome-shell --devkit --wayland --mode=ubuntu & sleep 8; gnome-extensions enable rincon@felipe; wait'
 ```
 
 La sesión `--devkit` abre una ventana anidada; los logs de la extensión aparecen
@@ -72,12 +89,12 @@ en esa misma terminal (busca `[rincon]` o `JS ERROR`). También puedes lanzarla
 como indica el flujo original:
 
 ```bash
-dbus-run-session gnome-shell --devkit --wayland
+dbus-run-session gnome-shell --devkit --wayland --mode=ubuntu
 ```
 
-y, desde otra terminal, ejecutar `gnome-extensions enable rincon@felipe` (esa
-terminal usa el bus de tu sesión real, pero comparte la configuración dconf, así
-que la extensión también queda habilitada para la sesión de prueba).
+y, desde otra terminal con el mismo `DBUS_SESSION_BUS_ADDRESS` y
+`GSETTINGS_BACKEND=keyfile`/`XDG_CONFIG_HOME`, ejecutar
+`gnome-extensions enable rincon@felipe`. Lo más sencillo es usar `make dev`.
 
 Para ver los logs del GNOME Shell de tu sesión real:
 
@@ -85,9 +102,9 @@ Para ver los logs del GNOME Shell de tu sesión real:
 journalctl --user -f -o cat /usr/bin/gnome-shell | grep -E '\[rincon\]|JS ERROR'
 ```
 
-Para recargar cambios: deshabilita y vuelve a habilitar la extensión
-(`gnome-extensions disable rincon@felipe && gnome-extensions enable rincon@felipe`)
-o reinicia la sesión de prueba.
+Para ver cambios de código en la sesión real reinicia la sesión (Wayland); en
+desarrollo, relanza con `make dev` (o `make dev-stop` y `make dev`). `make reload`
+solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
@@ -96,9 +113,7 @@ fase concreta:
 
 ```bash
 git checkout fase-1   # o fase-2, fase-3
-./install.sh
-dbus-run-session -- bash -c \
-  'gnome-shell --devkit --wayland & sleep 8; gnome-extensions disable rincon@felipe 2>/dev/null; sleep 1; gnome-extensions enable rincon@felipe; wait'
+make dev
 ```
 
 - **F1**: arrastra la barra desde `⠿` hasta una esquina; cierra la sesión de
@@ -127,10 +142,11 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
   uso desde la lectura anterior, la RAM es la memoria usada
   (`MemTotal - MemAvailable`) y la SWAP es la swap usada
   (`SwapTotal - SwapFree`).
-- El asa muestra una manita abierta `✋` al pasar el cursor y una manita
-  agarrada `✊` mientras se arrastra.
-- La barra no se sale del área visible del monitor y se recoloca si cambian los
-  monitores o el área de trabajo.
+- El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
+  agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
+- La barra no se sale del monitor y puede arrastrarse encima del dock (se limita
+  a los límites del monitor, no al área de trabajo que excluye el dock). Se
+  recoloca si cambian los monitores o el área de trabajo.
 - Se oculta automáticamente cuando hay una ventana en pantalla completa.
 - La posición se guarda en GSettings (`org.gnome.shell.extensions.rincon`) y se
   restaura al reiniciar la sesión.
