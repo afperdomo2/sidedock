@@ -8,6 +8,9 @@ import {StatsMonitor} from './stats.js';
 
 const DEFAULT_MARGIN = 24;
 const INACTIVE_OPACITY = 96;
+const HANDLE_DOTS = '\u283f';
+const HANDLE_OPEN_HAND = '\u270b';
+const HANDLE_GRAB_HAND = '\u270a';
 
 /**
  * Floating bar: builds the actor, handles dragging from the grip and
@@ -19,8 +22,11 @@ export class RinconBar {
         this._destroyed = false;
         this._signals = [];
         this._dragging = false;
+        this._handleHovered = false;
         this._dragOrigin = null;
         this._dragPointerOrigin = null;
+        this._dragSize = null;
+        this._dragAreas = null;
 
         this.actor = new St.BoxLayout({
             name: 'rinconBar',
@@ -40,12 +46,17 @@ export class RinconBar {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._handle.set_child(new St.Label({
-            text: '\u283f',
+        this._handleLabel = new St.Label({
+            text: HANDLE_DOTS,
             style_class: 'rincon-handle-icon',
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        this._handle.set_child(this._handleLabel);
+        this._connect(this._handle, 'notify::hover', () => {
+            this._handleHovered = this._handle.hover;
+            this._updateHandleLabel();
+        });
         this.actor.add_child(this._handle);
 
         this._mediaBox = new St.BoxLayout({
@@ -81,7 +92,17 @@ export class RinconBar {
             style_class: 'rincon-stat',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._swapLabel = new St.Label({
+            text: 'SWAP --',
+            style_class: 'rincon-stat',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._statsSeparator = new St.Label({
+            text: '\u2502',
+            style_class: 'rincon-separator',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._statsSeparator2 = new St.Label({
             text: '\u2502',
             style_class: 'rincon-separator',
             y_align: Clutter.ActorAlign.CENTER,
@@ -89,6 +110,8 @@ export class RinconBar {
         this._statsBox.add_child(this._cpuLabel);
         this._statsBox.add_child(this._statsSeparator);
         this._statsBox.add_child(this._ramLabel);
+        this._statsBox.add_child(this._statsSeparator2);
+        this._statsBox.add_child(this._swapLabel);
         this.actor.add_child(this._statsBox);
 
         this._stats = new StatsMonitor(state => this._updateStats(state));
@@ -103,10 +126,10 @@ export class RinconBar {
         this._connect(this._panGesture, 'cancel', () => this._onDragCancel());
         this._handle.add_action(this._panGesture);
 
-        // Chrome tracks the actor so input regions stay in sync. With
-        // trackFullscreen the actor is hidden automatically while a
-        // fullscreen window is visible on the same monitor.
-        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true});
+        // Top chrome keeps the bar above normal windows, on the same layer as
+        // the dock and shell popups. With trackFullscreen the actor is hidden
+        // automatically while a fullscreen window is visible on the monitor.
+        Main.layoutManager.addTopChrome(this.actor, {trackFullscreen: true});
 
         this._connect(global.display, 'workareas-changed',
             () => this._onMonitorsOrWorkareasChanged());
@@ -166,6 +189,28 @@ export class RinconBar {
             ? 'CPU --%'
             : `CPU ${Math.round(state.cpuPercent)}%`;
         this._ramLabel.text = `RAM ${state.memoryText}`;
+        this._swapLabel.text = `SWAP ${state.swapText}`;
+    }
+
+    _updateHandleLabel() {
+        if (!this._handleLabel)
+            return;
+
+        let text = HANDLE_DOTS;
+        let isHand = false;
+        if (this._dragging) {
+            text = HANDLE_GRAB_HAND;
+            isHand = true;
+        } else if (this._handleHovered) {
+            text = HANDLE_OPEN_HAND;
+            isHand = true;
+        }
+
+        this._handleLabel.text = text;
+        if (isHand)
+            this._handleLabel.add_style_class_name('rincon-handle-hand');
+        else
+            this._handleLabel.remove_style_class_name('rincon-handle-hand');
     }
 
     _getSize() {
@@ -180,51 +225,47 @@ export class RinconBar {
         return [width, height];
     }
 
-    _getMonitorForRect(x, y, width, height) {
-        const monitors = Main.layoutManager.monitors;
-        if (!monitors.length)
-            return null;
+    _getWorkAreas() {
+        return Main.layoutManager.monitors.map(monitor => {
+            const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+            return {x: area.x, y: area.y, width: area.width, height: area.height};
+        });
+    }
+
+    _clampToAreas(x, y, width, height, areas) {
+        if (!areas.length)
+            return [x, y];
 
         const cx = x + width / 2;
         const cy = y + height / 2;
+        let area = areas.find(candidate =>
+            cx >= candidate.x && cx < candidate.x + candidate.width &&
+            cy >= candidate.y && cy < candidate.y + candidate.height);
 
-        for (const monitor of monitors) {
-            if (cx >= monitor.x && cx < monitor.x + monitor.width &&
-                cy >= monitor.y && cy < monitor.y + monitor.height)
-                return monitor;
-        }
-
-        // Fall back to the monitor closest to the bar center.
-        let best = monitors[0];
-        let bestDistance = Infinity;
-        for (const monitor of monitors) {
-            const mx = monitor.x + monitor.width / 2;
-            const my = monitor.y + monitor.height / 2;
-            const distance = (cx - mx) ** 2 + (cy - my) ** 2;
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = monitor;
+        if (!area) {
+            let bestDistance = Infinity;
+            for (const candidate of areas) {
+                const mx = candidate.x + candidate.width / 2;
+                const my = candidate.y + candidate.height / 2;
+                const distance = (cx - mx) ** 2 + (cy - my) ** 2;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    area = candidate;
+                }
             }
         }
-        return best;
+
+        const maxX = Math.max(area.x, area.x + area.width - width);
+        const maxY = Math.max(area.y, area.y + area.height - height);
+        return [
+            Math.round(Math.min(Math.max(x, area.x), maxX)),
+            Math.round(Math.min(Math.max(y, area.y), maxY)),
+        ];
     }
 
     _clampPosition(x, y) {
         const [width, height] = this._getSize();
-        const monitor = this._getMonitorForRect(x, y, width, height);
-        if (!monitor)
-            return [x, y];
-
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        const minX = area.x;
-        const minY = area.y;
-        const maxX = Math.max(minX, area.x + area.width - width);
-        const maxY = Math.max(minY, area.y + area.height - height);
-
-        return [
-            Math.round(Math.min(Math.max(x, minX), maxX)),
-            Math.round(Math.min(Math.max(y, minY), maxY)),
-        ];
+        return this._clampToAreas(x, y, width, height, this._getWorkAreas());
     }
 
     _defaultPosition() {
@@ -292,7 +333,12 @@ export class RinconBar {
         this._dragging = true;
         this._dragOrigin = [this.actor.x, this.actor.y];
         this._dragPointerOrigin = [origin.x, origin.y];
+        // Cache size and work areas for the whole drag: avoids querying
+        // layout manager objects on every motion event.
+        this._dragSize = this._getSize();
+        this._dragAreas = this._getWorkAreas();
         this.actor.add_style_class_name('dragging');
+        this._updateHandleLabel();
     }
 
     _onDragUpdate() {
@@ -302,7 +348,8 @@ export class RinconBar {
         const pointer = this._panGesture.get_centroid_abs();
         const x = this._dragOrigin[0] + (pointer.x - this._dragPointerOrigin[0]);
         const y = this._dragOrigin[1] + (pointer.y - this._dragPointerOrigin[1]);
-        const [clampedX, clampedY] = this._clampPosition(x, y);
+        const [clampedX, clampedY] = this._clampToAreas(
+            x, y, this._dragSize[0], this._dragSize[1], this._dragAreas);
         this.actor.set_position(clampedX, clampedY);
     }
 
@@ -321,7 +368,10 @@ export class RinconBar {
         this._dragging = false;
         this._dragOrigin = null;
         this._dragPointerOrigin = null;
+        this._dragSize = null;
+        this._dragAreas = null;
         this.actor.remove_style_class_name('dragging');
+        this._updateHandleLabel();
 
         const [x, y] = this._clampPosition(this.actor.x, this.actor.y);
         this.actor.set_position(x, y);
@@ -349,7 +399,9 @@ export class RinconBar {
         this._statsBox = null;
         this._cpuLabel = null;
         this._ramLabel = null;
+        this._swapLabel = null;
         this._statsSeparator = null;
+        this._statsSeparator2 = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);
@@ -364,6 +416,7 @@ export class RinconBar {
         }
         this._panGesture = null;
         this._handle = null;
+        this._handleLabel = null;
 
         if (this.actor) {
             Main.layoutManager.removeChrome(this.actor);

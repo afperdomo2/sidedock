@@ -25,6 +25,10 @@
     font-size: 15px;
 }
 
+.rincon-handle-icon.rincon-handle-hand {
+    font-size: 16px;
+}
+
 .rincon-media {
     spacing: 2px;
     border-left: 1px solid rgba(255, 255, 255, 0.14);

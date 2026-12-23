@@ -122,9 +122,13 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
   (Spotify, Chrome, VLC, etc.). El icono central muestra pausa mientras suena y
   reproducción cuando está pausado. Si no hay reproductor, los botones quedan
   atenuados y desactivados.
-- Las etiquetas `CPU` y `RAM` se actualizan cada 2 segundos leyendo `/proc/stat`
-  y `/proc/meminfo` de forma asíncrona. La CPU es el porcentaje de uso desde la
-  lectura anterior y la RAM es la memoria usada (`MemTotal - MemAvailable`).
+- Las etiquetas `CPU`, `RAM` y `SWAP` se actualizan cada 2 segundos leyendo
+  `/proc/stat` y `/proc/meminfo` de forma asíncrona. La CPU es el porcentaje de
+  uso desde la lectura anterior, la RAM es la memoria usada
+  (`MemTotal - MemAvailable`) y la SWAP es la swap usada
+  (`SwapTotal - SwapFree`).
+- El asa muestra una manita abierta `✋` al pasar el cursor y una manita
+  agarrada `✊` mientras se arrastra.
 - La barra no se sale del área visible del monitor y se recoloca si cambian los
   monitores o el área de trabajo.
 - Se oculta automáticamente cuando hay una ventana en pantalla completa.
@@ -144,7 +148,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 
 - **F1**: barra visible, arrastrable y con posición persistente.
 - **F2**: controles del reproductor por MPRIS con estado en tiempo real.
-- **F3**: CPU y RAM leídas de `/proc` cada 2 segundos de forma asíncrona.
+- **F3**: CPU, RAM y SWAP leídas de `/proc` cada 2 segundos de forma asíncrona.
 
 ## Estructura
 
