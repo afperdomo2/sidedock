@@ -1,0 +1,378 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
+import Soup from 'gi://Soup';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search' +
+    '?name={query}&count=8&language=es&format=json';
+const SEARCH_DEBOUNCE_MS = 350;
+const HTTP_TIMEOUT_SECONDS = 10;
+const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
+
+function ellipsize(label) {
+    label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+    label.clutter_text.line_wrap = false;
+}
+
+function localIcon(iconFile, size, styleClass) {
+    const file = Gio.File.new_for_path(
+        GLib.build_filenamev([EXTENSION_DIR, 'icons', iconFile]));
+    return new St.Icon({
+        gicon: new Gio.FileIcon({file}),
+        icon_size: size,
+        style_class: styleClass,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+}
+
+/**
+ * Popup for choosing the weather location: searches Open-Meteo's geocoding
+ * API and stores the selected coordinates in GSettings.
+ */
+export class WeatherPopup {
+    constructor(sourceActor, settings, monitor) {
+        this._sourceActor = sourceActor;
+        this._settings = settings;
+        this._monitor = monitor;
+        this._destroyed = false;
+        this._debounceId = 0;
+        this._searchToken = 0;
+        this._cancellable = null;
+        this._session = new Soup.Session();
+        this._session.set_timeout(HTTP_TIMEOUT_SECONDS);
+
+        this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
+        this._menu.box.add_style_class_name('rincon-weather-menu');
+        Main.uiGroup.add_child(this._menu.actor);
+        this._menu.actor.hide();
+
+        this._manager = new PopupMenu.PopupMenuManager(sourceActor);
+        this._manager.addMenu(this._menu);
+
+        this._content = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-weather-popup',
+            visible: true,
+        });
+        this._menu.box.add_child(this._content);
+
+        const header = new St.BoxLayout({
+            style_class: 'rincon-weather-header',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._currentIcon = localIcon('weather/cloudy.svg', 28, 'rincon-weather-popup-icon');
+        header.add_child(this._currentIcon);
+        const headerText = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-weather-header-text',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        headerText.add_child(new St.Label({
+            text: 'Ubicación del clima',
+            style_class: 'rincon-weather-title',
+        }));
+        this._currentLabel = new St.Label({
+            text: 'Automática (IP)',
+            style_class: 'rincon-weather-current',
+            width: 300,
+        });
+        ellipsize(this._currentLabel);
+        headerText.add_child(this._currentLabel);
+        header.add_child(headerText);
+        this._content.add_child(header);
+
+        this._entry = new St.Entry({
+            style_class: 'rincon-weather-search',
+            hint_text: 'Buscar ciudad o municipio…',
+            can_focus: true,
+            x_expand: true,
+        });
+        this._entry.clutter_text.connect('text-changed', () => this._onTextChanged());
+        this._entry.clutter_text.connect('activate', () => this._searchNow());
+        this._content.add_child(this._entry);
+
+        this._hintLabel = new St.Label({
+            text: 'Escribe al menos 2 letras para buscar.',
+            style_class: 'rincon-weather-hint',
+        });
+        this._content.add_child(this._hintLabel);
+
+        this._resultsBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-weather-results',
+        });
+        this._content.add_child(this._resultsBox);
+
+        this._autoButton = new St.Button({
+            style_class: 'rincon-weather-auto',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            label: 'Usar ubicación automática (IP)',
+        });
+        this._autoButton.connect('clicked', () => this._selectAuto());
+        this._content.add_child(this._autoButton);
+
+        this._menu.connect('open-state-changed', (menu, open) => {
+            if (this._destroyed)
+                return;
+            if (open) {
+                this._updateCurrent();
+                this._resetSearch();
+                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    if (!this._destroyed && this._menu?.isOpen)
+                        this._entry?.grab_key_focus();
+                    return GLib.SOURCE_REMOVE;
+                });
+            } else {
+                this._cancelSearch();
+            }
+        });
+    }
+
+    toggle() {
+        if (this._destroyed)
+            return;
+        this._menu.toggle();
+    }
+
+    _updateCurrent() {
+        const state = this._monitor?.state;
+        if (state?.available) {
+            const place = state.city || 'Ubicación actual';
+            this._currentLabel.text = `${state.isCustom ? 'Personalizada' : 'Automática (IP)'}: ${place}`;
+            this._currentIcon.gicon = new Gio.FileIcon({
+                file: Gio.File.new_for_path(GLib.build_filenamev(
+                    [EXTENSION_DIR, 'icons', 'weather', state.iconFile || 'cloudy.svg'])),
+            });
+        } else {
+            this._currentLabel.text = 'Automática (IP)';
+            this._currentIcon.gicon = new Gio.FileIcon({
+                file: Gio.File.new_for_path(GLib.build_filenamev(
+                    [EXTENSION_DIR, 'icons', 'weather', 'cloudy.svg'])),
+            });
+        }
+    }
+
+    _resetSearch() {
+        this._cancelSearch();
+        if (this._entry)
+            this._entry.text = '';
+        this._clearResults();
+        if (this._hintLabel) {
+            this._hintLabel.text = 'Escribe al menos 2 letras para buscar.';
+            this._hintLabel.show();
+        }
+    }
+
+    _cancelSearch() {
+        if (this._debounceId) {
+            GLib.source_remove(this._debounceId);
+            this._debounceId = 0;
+        }
+        if (this._cancellable) {
+            this._cancellable.cancel();
+            this._cancellable = null;
+        }
+        this._searchToken++;
+    }
+
+    _clearResults() {
+        this._resultsBox?.destroy_all_children();
+    }
+
+    _onTextChanged() {
+        if (this._destroyed)
+            return;
+        const text = this._entry?.text ?? '';
+        if (this._debounceId) {
+            GLib.source_remove(this._debounceId);
+            this._debounceId = 0;
+        }
+        const query = text.trim();
+        if (query.length < 2) {
+            this._clearResults();
+            this._hintLabel.text = 'Escribe al menos 2 letras para buscar.';
+            this._hintLabel.show();
+            return;
+        }
+        this._debounceId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT, SEARCH_DEBOUNCE_MS,
+            () => {
+                this._debounceId = 0;
+                if (!this._destroyed)
+                    this._search(query);
+                return GLib.SOURCE_REMOVE;
+            });
+    }
+
+    _searchNow() {
+        if (this._destroyed)
+            return;
+        if (this._debounceId) {
+            GLib.source_remove(this._debounceId);
+            this._debounceId = 0;
+        }
+        const query = (this._entry?.text ?? '').trim();
+        if (query.length >= 2)
+            this._search(query);
+    }
+
+    _search(query) {
+        this._cancelSearch();
+        const token = this._searchToken;
+        const cancellable = new Gio.Cancellable();
+        this._cancellable = cancellable;
+
+        this._clearResults();
+        this._hintLabel.hide();
+        this._resultsBox.add_child(new St.Label({
+            text: 'Buscando…',
+            style_class: 'rincon-weather-message',
+        }));
+
+        const message = Soup.Message.new(
+            'GET', GEOCODING_URL.replace('{query}', encodeURIComponent(query)));
+        if (!message) {
+            this._showMessage('No se pudo iniciar la búsqueda.');
+            return;
+        }
+
+        this._session.send_and_read_async(
+            message,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (session, res) => {
+                if (this._destroyed || token !== this._searchToken)
+                    return;
+                try {
+                    const status = message.get_status();
+                    if (status < 200 || status >= 300)
+                        throw new Error(`HTTP ${status}`);
+                    const bytes = session.send_and_read_finish(res);
+                    const data = bytes
+                        ? JSON.parse(new TextDecoder().decode(bytes.get_data()))
+                        : {};
+                    const results = Array.isArray(data.results) ? data.results : [];
+                    this._renderResults(results);
+                } catch (e) {
+                    if (!cancellable.is_cancelled())
+                        this._showMessage('No se pudo buscar. Revisa la conexión.');
+                }
+            });
+    }
+
+    _showMessage(text) {
+        if (this._destroyed)
+            return;
+        this._clearResults();
+        this._resultsBox.add_child(new St.Label({
+            text,
+            style_class: 'rincon-weather-message',
+            width: 356,
+        }));
+    }
+
+    _renderResults(results) {
+        if (this._destroyed)
+            return;
+        this._clearResults();
+        if (!results.length) {
+            this._showMessage('Sin resultados para esa búsqueda.');
+            return;
+        }
+        for (const result of results) {
+            if (!result || typeof result.latitude !== 'number' ||
+                typeof result.longitude !== 'number')
+                continue;
+            const button = new St.Button({
+                style_class: 'rincon-weather-result',
+                reactive: true,
+                track_hover: true,
+                can_focus: false,
+            });
+            const box = new St.BoxLayout({
+                orientation: Clutter.Orientation.VERTICAL,
+                style_class: 'rincon-weather-result-text',
+            });
+            const name = new St.Label({
+                text: result.name || 'Sin nombre',
+                style_class: 'rincon-weather-result-name',
+                x_expand: true,
+            });
+            ellipsize(name);
+            box.add_child(name);
+            const detailParts = [];
+            if (result.admin1 && result.admin1 !== result.name)
+                detailParts.push(result.admin1);
+            if (result.country)
+                detailParts.push(result.country);
+            const detail = new St.Label({
+                text: detailParts.join(', '),
+                style_class: 'rincon-weather-result-detail',
+                x_expand: true,
+            });
+            ellipsize(detail);
+            box.add_child(detail);
+            button.child = box;
+            button.connect('clicked', () => this._selectResult(result));
+            this._resultsBox.add_child(button);
+        }
+    }
+
+    _selectResult(result) {
+        const parts = [result.name];
+        if (result.admin1 && result.admin1 !== result.name)
+            parts.push(result.admin1);
+        if (result.country)
+            parts.push(result.country);
+        const label = parts.filter(Boolean).join(', ');
+
+        this._settings.set_string('weather-place', label);
+        this._settings.set_double('weather-latitude', result.latitude);
+        this._settings.set_double('weather-longitude', result.longitude);
+        this._settings.set_boolean('weather-custom-location', true);
+        this._menu.close();
+    }
+
+    _selectAuto() {
+        this._settings.set_boolean('weather-custom-location', false);
+        this._menu.close();
+    }
+
+    destroy() {
+        if (this._destroyed)
+            return;
+        this._destroyed = true;
+        if (this._debounceId) {
+            GLib.source_remove(this._debounceId);
+            this._debounceId = 0;
+        }
+        this._cancellable?.cancel();
+        this._cancellable = null;
+        this._session?.abort();
+        this._session = null;
+
+        if (this._menu) {
+            this._manager?.removeMenu(this._menu);
+            this._menu.destroy();
+            this._menu = null;
+        }
+        this._manager = null;
+        this._content = null;
+        this._entry = null;
+        this._hintLabel = null;
+        this._resultsBox = null;
+        this._autoButton = null;
+        this._currentIcon = null;
+        this._currentLabel = null;
+        this._sourceActor = null;
+        this._settings = null;
+        this._monitor = null;
+    }
+}

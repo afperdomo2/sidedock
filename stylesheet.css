@@ -128,7 +128,7 @@
 }
 
 .rincon-docker-chip {
-    spacing: 5px;
+    spacing: 6px;
 }
 
 .rincon-docker-text {
@@ -141,18 +141,51 @@
     font-weight: 600;
 }
 
+.rincon-docker-status-row {
+    spacing: 5px;
+}
+
+.rincon-docker-dots {
+    spacing: 3px;
+}
+
+.rincon-docker-dot {
+    background-color: #3ddc84;
+    border-radius: 50%;
+}
+
+.rincon-docker-dot-off {
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.rincon-docker-dot-more {
+    color: #7ee787;
+    font-size: 8px;
+    font-weight: 600;
+}
+
+.rincon-docker-count {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 9px;
+}
+
+.rincon-docker-count-active {
+    color: #7ee787;
+    font-weight: 600;
+}
+
 .rincon-docker-sub {
-    color: rgba(255, 255, 255, 0.60);
-    font-size: 10px;
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 9px;
+}
+
+.rincon-weather-button {
+    padding: 3px 5px;
+    border-radius: 8px;
 }
 
 .rincon-weather {
     spacing: 5px;
-    padding: 0 2px;
-}
-
-.rincon-weather-icon {
-    color: rgba(255, 255, 255, 0.88);
 }
 
 .rincon-weather-text {
@@ -175,9 +208,10 @@
     font-size: 9px;
 }
 
-/* Docker popup: the shell theme can render the popup box light, so force a
-   dark surface and explicit foreground colors for readability. */
-.rincon-docker-menu {
+/* Popups: the shell theme can render the popup box light, so force a dark
+   surface and explicit foreground colors for readability. */
+.rincon-docker-menu,
+.rincon-weather-menu {
     background-color: #1c1c20;
     background-gradient-direction: none;
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -189,16 +223,20 @@
 .rincon-docker-popup {
     spacing: 8px;
     color: #ffffff;
-    min-width: 360px;
+    min-width: 380px;
 }
 
 .rincon-docker-header {
-    spacing: 2px;
+    spacing: 3px;
+}
+
+.rincon-docker-title-row {
+    spacing: 7px;
 }
 
 .rincon-docker-title {
     color: #ffffff;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 700;
 }
 
@@ -207,9 +245,89 @@
     font-size: 11px;
 }
 
-.rincon-docker-breakdown {
-    color: rgba(255, 255, 255, 0.58);
+.rincon-docker-disk-grid {
+    spacing: 4px;
+    margin-top: 4px;
+}
+
+.rincon-docker-disk-row {
+    spacing: 8px;
+}
+
+.rincon-docker-disk-item {
+    spacing: 6px;
+    padding: 5px 6px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.rincon-docker-disk-icon {
+    color: rgba(255, 255, 255, 0.70);
+}
+
+.rincon-docker-disk-text {
+    spacing: 0;
+}
+
+.rincon-docker-disk-label {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 9px;
+}
+
+.rincon-docker-disk-value {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.rincon-docker-controls {
+    spacing: 6px;
+    padding-top: 2px;
+}
+
+.rincon-docker-filters {
+    spacing: 3px;
+}
+
+.rincon-docker-filter-label {
+    color: rgba(255, 255, 255, 0.55);
     font-size: 10px;
+    margin-right: 2px;
+}
+
+.rincon-docker-filter {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11px;
+}
+
+.rincon-docker-filter:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.rincon-docker-filter-active {
+    background-color: rgba(97, 114, 255, 0.38);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.rincon-docker-filter-active:hover {
+    background-color: rgba(97, 114, 255, 0.50);
+}
+
+.rincon-docker-refresh {
+    padding: 4px 6px;
+    border-radius: 7px;
+}
+
+.rincon-docker-refresh:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-docker-refresh-icon {
+    color: rgba(255, 255, 255, 0.78);
 }
 
 .rincon-docker-scroll {
@@ -227,8 +345,32 @@
     border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
+.rincon-docker-state-icon {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.rincon-docker-state-running {
+    color: #3ddc84;
+}
+
+.rincon-docker-state-exited {
+    color: #ff6b6b;
+}
+
+.rincon-docker-state-paused {
+    color: #ffd166;
+}
+
+.rincon-docker-state-restarting {
+    color: #6cb6ff;
+}
+
+.rincon-docker-state-dead {
+    color: #ff6b6b;
+}
+
 .rincon-docker-info {
-    spacing: 1px;
+    spacing: 0;
 }
 
 .rincon-docker-name {
@@ -242,12 +384,34 @@
     font-size: 10px;
 }
 
+.rincon-docker-status-exited {
+    color: #ff7b72;
+}
+
+.rincon-docker-status-paused {
+    color: #ffd166;
+}
+
+.rincon-docker-status-restarting {
+    color: #6cb6ff;
+}
+
+.rincon-docker-status-dead {
+    color: #ff7b72;
+}
+
+.rincon-docker-image {
+    color: rgba(255, 255, 255, 0.40);
+    font-size: 9px;
+    font-family: monospace;
+}
+
 .rincon-docker-actions {
     spacing: 4px;
 }
 
 .rincon-docker-action {
-    padding: 3px 8px;
+    padding: 4px 8px;
     border-radius: 6px;
     background-color: rgba(255, 255, 255, 0.14);
     color: #ffffff;
@@ -274,4 +438,97 @@
     color: rgba(255, 255, 255, 0.66);
     font-size: 11px;
     padding: 6px 2px;
+}
+
+.rincon-weather-popup {
+    spacing: 8px;
+    color: #ffffff;
+    min-width: 360px;
+}
+
+.rincon-weather-header {
+    spacing: 8px;
+}
+
+.rincon-weather-header-text {
+    spacing: 1px;
+}
+
+.rincon-weather-title {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.rincon-weather-current {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 11px;
+}
+
+.rincon-weather-search {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    padding: 6px 8px;
+    color: #ffffff;
+    font-size: 12px;
+}
+
+.rincon-weather-search:focus {
+    border-color: rgba(97, 114, 255, 0.85);
+}
+
+.rincon-weather-search .hint-text {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.rincon-weather-hint {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 10px;
+}
+
+.rincon-weather-results {
+    spacing: 1px;
+}
+
+.rincon-weather-result {
+    padding: 5px 6px;
+    border-radius: 7px;
+}
+
+.rincon-weather-result:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.rincon-weather-result-text {
+    spacing: 0;
+}
+
+.rincon-weather-result-name {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.rincon-weather-result-detail {
+    color: rgba(255, 255, 255, 0.58);
+    font-size: 10px;
+}
+
+.rincon-weather-message {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 11px;
+    padding: 4px 2px;
+}
+
+.rincon-weather-auto {
+    padding: 5px 8px;
+    border-radius: 7px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #cfd8ff;
+    font-size: 11px;
+}
+
+.rincon-weather-auto:hover {
+    background-color: rgba(255, 255, 255, 0.16);
 }

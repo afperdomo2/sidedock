@@ -17,5 +17,25 @@
       <summary>Whether a saved position exists</summary>
       <description>False until the user drags the bar for the first time.</description>
     </key>
+    <key name="weather-custom-location" type="b">
+      <default>false</default>
+      <summary>Whether to use a manually selected weather location</summary>
+      <description>When false the location is inferred from the public IP address.</description>
+    </key>
+    <key name="weather-place" type="s">
+      <default>''</default>
+      <summary>Display name of the selected weather location</summary>
+      <description>City or municipality chosen from the weather popup.</description>
+    </key>
+    <key name="weather-latitude" type="d">
+      <default>0.0</default>
+      <summary>Latitude of the selected weather location</summary>
+      <description>Latitude in decimal degrees.</description>
+    </key>
+    <key name="weather-longitude" type="d">
+      <default>0.0</default>
+      <summary>Longitude of the selected weather location</summary>
+      <description>Longitude in decimal degrees.</description>
+    </key>
   </schema>
 </schemalist>

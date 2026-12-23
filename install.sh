@@ -18,8 +18,12 @@ for file in "$SRC_DIR"/*.js "$SRC_DIR"/metadata.json "$SRC_DIR"/stylesheet.css; 
     fi
 done
 
-if compgen -G "$SRC_DIR/icons/*.svg" >/dev/null; then
-    install -m 644 "$SRC_DIR"/icons/*.svg "$DEST/icons/"
+if [[ -d "$SRC_DIR/icons" ]]; then
+    while IFS= read -r -d '' file; do
+        rel="${file#"$SRC_DIR/icons/"}"
+        mkdir -p "$DEST/icons/$(dirname "$rel")"
+        install -m 644 "$file" "$DEST/icons/$rel"
+    done < <(find "$SRC_DIR/icons" -type f -name '*.svg' -print0)
 fi
 
 install -m 644 "$SRC_DIR/schemas/"*.xml "$DEST/schemas/"

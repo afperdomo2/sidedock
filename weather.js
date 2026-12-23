@@ -19,7 +19,8 @@ const INITIAL_STATE = {
     humidity: null,
     windSpeed: null,
     description: '',
-    iconName: 'weather-cloudy-symbolic',
+    iconFile: 'cloudy.svg',
+    isCustom: false,
 };
 
 function describeWeather(code, isDay) {
@@ -27,35 +28,35 @@ function describeWeather(code, isDay) {
     if (code === 0)
         return {
             description: 'Despejado',
-            iconName: night ? 'weather-clear-night-symbolic' : 'weather-clear-symbolic',
+            iconFile: night ? 'clear-night.svg' : 'clear-day.svg',
         };
     if (code === 1)
         return {
-            description: 'Mayormente despejado',
-            iconName: night ? 'weather-few-clouds-night-symbolic' : 'weather-few-clouds-symbolic',
+            description: 'Despejado',
+            iconFile: night ? 'clear-night.svg' : 'clear-day.svg',
         };
     if (code === 2)
         return {
-            description: 'Parcialmente nublado',
-            iconName: night ? 'weather-few-clouds-night-symbolic' : 'weather-few-clouds-symbolic',
+            description: 'Parc. nublado',
+            iconFile: night ? 'partly-cloudy-night.svg' : 'partly-cloudy-day.svg',
         };
     if (code === 3)
-        return {description: 'Nublado', iconName: 'weather-overcast-symbolic'};
+        return {description: 'Nublado', iconFile: 'overcast.svg'};
     if (code === 45 || code === 48)
-        return {description: 'Niebla', iconName: 'weather-fog-symbolic'};
+        return {description: 'Niebla', iconFile: 'fog.svg'};
     if (code >= 51 && code <= 57)
-        return {description: 'Llovizna', iconName: 'weather-showers-scattered-symbolic'};
+        return {description: 'Llovizna', iconFile: 'drizzle.svg'};
     if (code >= 61 && code <= 67)
-        return {description: 'Lluvia', iconName: 'weather-showers-symbolic'};
+        return {description: 'Lluvia', iconFile: 'rain.svg'};
     if (code >= 71 && code <= 77)
-        return {description: 'Nieve', iconName: 'weather-snow-symbolic'};
+        return {description: 'Nieve', iconFile: 'snow.svg'};
     if (code >= 80 && code <= 82)
-        return {description: 'Chubascos', iconName: 'weather-showers-symbolic'};
+        return {description: 'Chubascos', iconFile: 'rain.svg'};
     if (code === 85 || code === 86)
-        return {description: 'Chubascos de nieve', iconName: 'weather-snow-symbolic'};
+        return {description: 'Nieve', iconFile: 'snow.svg'};
     if (code === 95 || code === 96 || code === 99)
-        return {description: 'Tormenta', iconName: 'weather-storm-symbolic'};
-    return {description: 'Clima', iconName: 'weather-cloudy-symbolic'};
+        return {description: 'Tormenta', iconFile: 'storm.svg'};
+    return {description: 'Clima', iconFile: 'cloudy.svg'};
 }
 
 function locationCachePath() {
@@ -96,16 +97,29 @@ function writeCachedLocation(location) {
  * location comes from an IP lookup cached on disk for a few hours.
  */
 export class WeatherMonitor {
-    constructor(onUpdate) {
+    constructor(settings, onUpdate) {
+        this._settings = settings;
         this._onUpdate = onUpdate;
         this._destroyed = false;
+        this._settingsSignalIds = [];
+        this._settingsDebounceId = 0;
         this._refreshing = false;
         this._refreshPending = false;
         this._cancellable = new Gio.Cancellable();
         this._session = new Soup.Session();
         this._session.set_timeout(HTTP_TIMEOUT_SECONDS);
         this._location = readCachedLocation();
-        this._state = {...INITIAL_STATE};
+        this._state = {...INITIAL_STATE, isCustom: settings.get_boolean('weather-custom-location')};
+
+        for (const key of [
+            'weather-custom-location',
+            'weather-place',
+            'weather-latitude',
+            'weather-longitude',
+        ]) {
+            this._settingsSignalIds.push([this._settings, this._settings.connect(
+                `changed::${key}`, () => this._onSettingsChanged())]);
+        }
 
         this._timerId = GLib.timeout_add_seconds(
             GLib.PRIORITY_DEFAULT,
@@ -115,6 +129,19 @@ export class WeatherMonitor {
                 return GLib.SOURCE_CONTINUE;
             });
         this.refresh();
+    }
+
+    _onSettingsChanged() {
+        if (this._destroyed || this._settingsDebounceId)
+            return;
+        this._settingsDebounceId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT, 150,
+            () => {
+                this._settingsDebounceId = 0;
+                if (!this._destroyed)
+                    this.refresh();
+                return GLib.SOURCE_REMOVE;
+            });
     }
 
     get state() {
@@ -161,6 +188,19 @@ export class WeatherMonitor {
     }
 
     async _resolveLocation() {
+        if (this._settings.get_boolean('weather-custom-location')) {
+            const latitude = this._settings.get_double('weather-latitude');
+            const longitude = this._settings.get_double('weather-longitude');
+            const place = this._settings.get_string('weather-place').trim();
+            if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+                return {
+                    latitude,
+                    longitude,
+                    city: place || 'Ubicación personalizada',
+                };
+            }
+        }
+
         if (this._location)
             return this._location;
 
@@ -204,10 +244,11 @@ export class WeatherMonitor {
 
             const code = Number(current.weather_code);
             const isDay = Number(current.is_day);
-            const {description, iconName} = describeWeather(code, isDay);
+            const {description, iconFile} = describeWeather(code, isDay);
             this._state = {
                 available: true,
                 city: location.city || '',
+                isCustom: this._settings.get_boolean('weather-custom-location'),
                 temperature: current.temperature_2m,
                 apparentTemperature: typeof current.apparent_temperature === 'number'
                     ? current.apparent_temperature
@@ -219,7 +260,7 @@ export class WeatherMonitor {
                     ? current.wind_speed_10m
                     : null,
                 description,
-                iconName,
+                iconFile,
             };
         } catch {
             if (this._destroyed)
@@ -251,10 +292,23 @@ export class WeatherMonitor {
             GLib.source_remove(this._timerId);
             this._timerId = 0;
         }
+        if (this._settingsDebounceId) {
+            GLib.source_remove(this._settingsDebounceId);
+            this._settingsDebounceId = 0;
+        }
+        for (const [object, id] of this._settingsSignalIds) {
+            try {
+                object.disconnect(id);
+            } catch {
+                // The settings object may already be gone.
+            }
+        }
+        this._settingsSignalIds = [];
         this._cancellable.cancel();
         this._session?.abort();
         this._session = null;
         this._onUpdate = null;
         this._location = null;
+        this._settings = null;
     }
 }

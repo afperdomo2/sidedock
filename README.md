@@ -5,7 +5,7 @@ el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla el
 reproductor activo (carátula, controles, ecualizador y volumen del sistema),
 muestra CPU, RAM y SWAP con iconos y mini-barras, vigila Docker (contenedores
 activos, RAM y disco) con un panel para iniciar, detener y reiniciar contenedores
-y muestra el estado del clima local.
+y muestra el estado del clima local con ubicación seleccionable.
 
 > Nombre provisional. UUID de la extensión: `rincon@felipe`.
 
@@ -111,7 +111,7 @@ solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
-Cada fase está etiquetada en Git (`fase-1` … `fase-6`). Para probar una
+Cada fase está etiquetada en Git (`fase-1` … `fase-7`). Para probar una
 fase concreta:
 
 ```bash
@@ -136,11 +136,16 @@ make dev
   silencia con el icono de altavoz. Sin reproductor, los controles quedan
   atenuados y la carátula muestra el icono musical.
 - **F5**: con Docker corriendo, el bloque `Docker` muestra contenedores activos,
-  RAM y disco. Al hacer clic se abre la lista; prueba **Parar**, **Iniciar** y
+  RAM y disco. Al hacer clic se abre la lista; prueba **Detener**, **Iniciar** y
   **Reiniciar** con un contenedor que puedas detener.
 - **F6**: comprueba que la barra queda compacta y que el bloque del clima
   muestra icono, temperatura, condición y ciudad; con red debe actualizarse al
   activar la extensión.
+- **F7**: el bloque `Docker` muestra luces de contenedores activos y un contador
+  (`1 activo`, `2 activos`…); el panel abre en **Activos**, permite cambiar a
+  **Todos**, muestra estados en español y resalta los detenidos en rojo. El
+  bloque del clima usa iconos a color y, al hacer clic, permite buscar y elegir
+  un municipio o volver a la ubicación automática por IP.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
@@ -165,18 +170,24 @@ Docker y el clima.
   asíncrona. La CPU es el porcentaje de uso desde la lectura anterior, la RAM es
   la memoria usada (`MemTotal - MemAvailable`) y la SWAP es la swap usada
   (`SwapTotal - SwapFree`).
-- **Docker**: muestra contenedores activos, RAM usada por los contenedores en
-  ejecución y espacio total en disco (imágenes, contenedores, volúmenes y caché
-  de build). Al hacer clic se abre un panel oscuro con la lista de contenedores
-  y botones **Parar**, **Iniciar** y **Reiniciar**. Habla con la API de Docker
-  por el socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el
-  comando `docker`; si Docker no está disponible muestra `Docker --` sin
-  errores.
-- **Clima**: muestra icono, temperatura, condición y ciudad. Obtiene la ubicación
-  aproximada por IP (cacheada 12 h en `~/.cache/rincon/weather-location.json`) y
+- **Docker**: muestra el logotipo nuevo, el texto `Docker`, indicadores
+  luminosos con el número de contenedores encendidos (`activos`, hasta 8 luces
+  y `+N`), y debajo la RAM usada y el espacio total en disco. Al hacer clic se
+  abre un panel oscuro con el desglose de imágenes, contenedores, volúmenes y
+  caché de build (con iconos); la lista abre filtrada en **Activos** y permite
+  cambiar a **Todos**. Cada contenedor muestra un icono de estado, nombre,
+  imagen, estado y tiempo en español (los detenidos en rojo) y botones
+  **Detener**, **Iniciar** o **Reiniciar**. Habla con la API de Docker por el
+  socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando
+  `docker`; si Docker no está disponible muestra `Sin conexión` sin errores.
+- **Clima**: muestra icono a color, temperatura, condición abreviada y ciudad.
+  Obtiene la ubicación aproximada por IP (cacheada 12 h en
+  `~/.cache/rincon/weather-location.json`) o usa la ubicación elegida a mano, y
   consulta Open-Meteo cada 10 minutos mediante Soup, sin API key ni dependencias
-  externas. Si no hay red conserva la última lectura y, si aún no tiene datos,
-  muestra `--°` y `Clima --`.
+  externas. Al hacer clic se abre un buscador de municipios (geocodificación de
+  Open-Meteo) que guarda la selección en GSettings y permite volver a la
+  ubicación automática por IP. Si no hay red conserva la última lectura y, si
+  aún no tiene datos, muestra `--°` y `Clima --`.
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
 - La barra no se sale del monitor y puede arrastrarse encima del dock (se limita
@@ -206,6 +217,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
   disco y panel de acciones para contenedores.
 - **F6**: barra compacta en una fila, ecualizador de píxeles, panel de Docker con
   contraste oscuro y estado del clima.
+- **F7**: logo nuevo de Docker, indicadores de contenedores activos, panel
+  Docker con filtro Activos/Todos y estados en español, clima con ubicación
+  seleccionable e iconos a color.
 
 ## Estructura
 
@@ -217,9 +231,11 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `volume.js` | Volumen del sistema mediante Gvc. |
 | `stats.js` | Lectura asíncrona de `/proc/stat` y `/proc/meminfo`. |
 | `docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
-| `dockerPopup.js` | Panel de contenedores con acciones de inicio/parada/reinicio. |
-| `weather.js` | Clima actual vía Open-Meteo y ubicación aproximada por IP. |
-| `icons/` | Iconos SVG symbolic propios (CPU, RAM, SWAP, Docker). |
+| `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
+| `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
+| `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
+| `icons/` | Iconos SVG propios (CPU, RAM, SWAP, Docker nuevo y clima a color). |
+| `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
-| `stylesheet.css` | Estilos de la barra y del panel de Docker. |
+| `stylesheet.css` | Estilos de la barra y de los paneles de Docker y clima. |
 | `install.sh` | Instalación local para pruebas. |
