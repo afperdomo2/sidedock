@@ -3,8 +3,9 @@
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra desde
 el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla el
 reproductor activo (carátula, controles, ecualizador y volumen del sistema),
-muestra CPU, RAM y SWAP con iconos y mini-barras y vigila Docker (contenedores
-activos, RAM y disco) con un panel para iniciar, detener y reiniciar contenedores.
+muestra CPU, RAM y SWAP con iconos y mini-barras, vigila Docker (contenedores
+activos, RAM y disco) con un panel para iniciar, detener y reiniciar contenedores
+y muestra el estado del clima local.
 
 > Nombre provisional. UUID de la extensión: `rincon@felipe`.
 
@@ -110,7 +111,7 @@ solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
-Cada fase está etiquetada en Git (`fase-1`, `fase-2`, `fase-3`). Para probar una
+Cada fase está etiquetada en Git (`fase-1` … `fase-6`). Para probar una
 fase concreta:
 
 ```bash
@@ -137,20 +138,25 @@ make dev
 - **F5**: con Docker corriendo, el bloque `Docker` muestra contenedores activos,
   RAM y disco. Al hacer clic se abre la lista; prueba **Parar**, **Iniciar** y
   **Reiniciar** con un contenedor que puedas detener.
+- **F6**: comprueba que la barra queda compacta y que el bloque del clima
+  muestra icono, temperatura, condición y ciudad; con red debe actualizarse al
+  activar la extensión.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
 ## Uso
 
-La barra tiene dos filas: arriba el reproductor y el volumen del sistema; abajo
-las estadísticas del sistema.
+La barra es una sola fila compacta, de altura similar al dock: a la izquierda el
+reproductor y el volumen del sistema; a la derecha las estadísticas apiladas,
+Docker y el clima.
 
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento).
 - **Reproductor**: muestra la carátula, el título y el artista del reproductor
-  activo por MPRIS (Chrome, VLC, Spotify, etc.), los botones `⏮`, `⏯`, `⏭` y un
-  ecualizador animado mientras suena. Si no hay reproductor, los controles quedan
-  atenuados y desactivados, la carátula muestra un icono musical y el
-  ecualizador queda quieto.
+  activo por MPRIS (Chrome, VLC, Spotify, etc.) y los botones `⏮`, `⏯`, `⏭` y el
+  volumen debajo de los datos de la pista, junto a un ecualizador de píxeles con
+  degradado y un punto flotante que se anima mientras suena. Si no hay
+  reproductor, los controles quedan atenuados y desactivados, la carátula muestra
+  un icono musical y el ecualizador queda quieto.
 - **Volumen del sistema**: icono de altavoz (clic para silenciar/activar) y barra
   arrastrable; la rueda del ratón sobre el bloque sube o baja el volumen en
   pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
@@ -161,10 +167,16 @@ las estadísticas del sistema.
   (`SwapTotal - SwapFree`).
 - **Docker**: muestra contenedores activos, RAM usada por los contenedores en
   ejecución y espacio total en disco (imágenes, contenedores, volúmenes y caché
-  de build). Al hacer clic se abre un panel con la lista de contenedores y
-  botones **Parar**, **Iniciar** y **Reiniciar**. Habla con la API de Docker por
-  el socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando
-  `docker`; si Docker no está disponible muestra `Docker --` sin errores.
+  de build). Al hacer clic se abre un panel oscuro con la lista de contenedores
+  y botones **Parar**, **Iniciar** y **Reiniciar**. Habla con la API de Docker
+  por el socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el
+  comando `docker`; si Docker no está disponible muestra `Docker --` sin
+  errores.
+- **Clima**: muestra icono, temperatura, condición y ciudad. Obtiene la ubicación
+  aproximada por IP (cacheada 12 h en `~/.cache/rincon/weather-location.json`) y
+  consulta Open-Meteo cada 10 minutos mediante Soup, sin API key ni dependencias
+  externas. Si no hay red conserva la última lectura y, si aún no tiene datos,
+  muestra `--°` y `Clima --`.
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
 - La barra no se sale del monitor y puede arrastrarse encima del dock (se limita
@@ -192,6 +204,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
   iconos y mini-barras de CPU/RAM/SWAP y layout de dos filas.
 - **F5**: cliente Docker por socket Unix, métricas de contenedores activos, RAM,
   disco y panel de acciones para contenedores.
+- **F6**: barra compacta en una fila, ecualizador de píxeles, panel de Docker con
+  contraste oscuro y estado del clima.
 
 ## Estructura
 
@@ -204,6 +218,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `stats.js` | Lectura asíncrona de `/proc/stat` y `/proc/meminfo`. |
 | `docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
 | `dockerPopup.js` | Panel de contenedores con acciones de inicio/parada/reinicio. |
+| `weather.js` | Clima actual vía Open-Meteo y ubicación aproximada por IP. |
 | `icons/` | Iconos SVG symbolic propios (CPU, RAM, SWAP, Docker). |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra y del panel de Docker. |

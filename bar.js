@@ -11,16 +11,20 @@ import {DockerPopup} from './dockerPopup.js';
 import {MediaController} from './media.js';
 import {StatsMonitor} from './stats.js';
 import {VolumeController, VOLUME_STEP} from './volume.js';
+import {WeatherMonitor} from './weather.js';
 
 const DEFAULT_MARGIN = 24;
 const INACTIVE_OPACITY = 96;
 const HANDLE_DOTS = '\u283f';
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
-const EQUALIZER_BARS = 5;
-const EQUALIZER_INTERVAL_MS = 100;
-const VOLUME_TRACK_WIDTH = 78;
-const VOLUME_TRACK_HEIGHT = 18;
+const EQUALIZER_COLS = 8;
+const EQUALIZER_ROWS = 6;
+const EQUALIZER_PIXEL = 2;
+const EQUALIZER_GAP = 1;
+const EQUALIZER_INTERVAL_MS = 110;
+const VOLUME_TRACK_WIDTH = 62;
+const VOLUME_TRACK_HEIGHT = 16;
 
 function localIcon(iconFile, size, styleClass) {
     const file = Gio.File.new_for_path(
@@ -75,18 +79,12 @@ export class RinconBar {
         this.actor = new St.BoxLayout({
             name: 'rinconBar',
             style_class: 'rincon-bar',
-            orientation: Clutter.Orientation.VERTICAL,
+            orientation: Clutter.Orientation.HORIZONTAL,
             reactive: true,
             track_hover: true,
             x_expand: false,
             y_expand: false,
         });
-
-        this._topRow = new St.BoxLayout({
-            style_class: 'rincon-row rincon-top-row',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.actor.add_child(this._topRow);
 
         this._handle = new St.Bin({
             name: 'rinconHandle',
@@ -108,7 +106,13 @@ export class RinconBar {
             this._handleHovered = this._handle.hover;
             this._updateCursor();
         });
-        this._topRow.add_child(this._handle);
+        this.actor.add_child(this._handle);
+
+        this._mediaSection = new St.BoxLayout({
+            style_class: 'rincon-media-section',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.actor.add_child(this._mediaSection);
 
         this._coverIcon = new St.Icon({
             icon_name: 'folder-music-symbolic',
@@ -116,12 +120,18 @@ export class RinconBar {
             style_class: 'rincon-cover',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._topRow.add_child(this._coverIcon);
+        this._mediaSection.add_child(this._coverIcon);
+
+        this._mediaMain = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-media-main',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
 
         this._trackBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-track-info',
-            width: 168,
+            width: 188,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._titleLabel = new St.Label({
@@ -140,7 +150,14 @@ export class RinconBar {
         }
         this._trackBox.add_child(this._titleLabel);
         this._trackBox.add_child(this._artistLabel);
-        this._topRow.add_child(this._trackBox);
+        this._mediaMain.add_child(this._trackBox);
+
+        this._controlsRow = new St.BoxLayout({
+            style_class: 'rincon-controls-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._mediaMain.add_child(this._controlsRow);
+        this._mediaSection.add_child(this._mediaMain);
 
         this._mediaBox = new St.BoxLayout({
             style_class: 'rincon-media',
@@ -156,17 +173,19 @@ export class RinconBar {
         this._mediaBox.add_child(this._prevButton);
         this._mediaBox.add_child(this._playPauseButton);
         this._mediaBox.add_child(this._nextButton);
-        this._topRow.add_child(this._mediaBox);
+        this._controlsRow.add_child(this._mediaBox);
 
         this._equalizer = new St.DrawingArea({
             style_class: 'rincon-equalizer',
-            width: 30,
-            height: 22,
+            width: EQUALIZER_COLS * EQUALIZER_PIXEL +
+                (EQUALIZER_COLS - 1) * EQUALIZER_GAP,
+            height: EQUALIZER_ROWS * EQUALIZER_PIXEL +
+                (EQUALIZER_ROWS - 1) * EQUALIZER_GAP,
             y_align: Clutter.ActorAlign.CENTER,
             opacity: INACTIVE_OPACITY,
         });
         this._equalizer.connect('repaint', area => this._drawEqualizer(area));
-        this._topRow.add_child(this._equalizer);
+        this._controlsRow.add_child(this._equalizer);
 
         this._volumeBox = new St.BoxLayout({
             style_class: 'rincon-volume',
@@ -181,7 +200,7 @@ export class RinconBar {
             child: new St.Icon({
                 icon_name: 'audio-volume-muted-symbolic',
                 style_class: 'rincon-media-icon',
-                icon_size: 16,
+                icon_size: 14,
             }),
         });
         this._volumeButton.connect('clicked', () => this._volumeController?.toggleMute());
@@ -223,15 +242,16 @@ export class RinconBar {
         });
         this._volumeBox.add_child(this._volumeButton);
         this._volumeBox.add_child(this._volumeTrack);
-        this._topRow.add_child(this._volumeBox);
+        this._controlsRow.add_child(this._volumeBox);
 
-        this._bottomRow = new St.BoxLayout({
-            style_class: 'rincon-row rincon-bottom-row',
+        this.actor.add_child(new St.Label({
+            text: '\u2502',
+            style_class: 'rincon-separator',
             y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.actor.add_child(this._bottomRow);
+        }));
 
         this._statsBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-stats',
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -241,26 +261,35 @@ export class RinconBar {
         this._statsBox.add_child(this._cpuChip.box);
         this._statsBox.add_child(this._ramChip.box);
         this._statsBox.add_child(this._swapChip.box);
-        this._bottomRow.add_child(this._statsBox);
+        this.actor.add_child(this._statsBox);
 
-        this._bottomSeparator = new St.Label({
+        this.actor.add_child(new St.Label({
             text: '\u2502',
             style_class: 'rincon-separator',
             y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._bottomRow.add_child(this._bottomSeparator);
+        }));
 
         const dockerChip = new St.BoxLayout({
             style_class: 'rincon-docker-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        dockerChip.add_child(localIcon('docker-symbolic.svg', 14, 'rincon-stat-icon'));
-        this._dockerLabel = new St.Label({
-            text: 'Docker --',
-            style_class: 'rincon-stat',
+        dockerChip.add_child(localIcon('docker-symbolic.svg', 16, 'rincon-stat-icon'));
+        const dockerTextBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-docker-text',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        dockerChip.add_child(this._dockerLabel);
+        this._dockerTitleLabel = new St.Label({
+            text: 'Docker --',
+            style_class: 'rincon-docker-title-small',
+        });
+        this._dockerSubLabel = new St.Label({
+            text: 'No disponible',
+            style_class: 'rincon-docker-sub',
+        });
+        dockerTextBox.add_child(this._dockerTitleLabel);
+        dockerTextBox.add_child(this._dockerSubLabel);
+        dockerChip.add_child(dockerTextBox);
         this._dockerButton = new St.Button({
             style_class: 'rincon-button rincon-docker-button',
             reactive: true,
@@ -269,7 +298,54 @@ export class RinconBar {
             accessible_name: 'Docker',
             child: dockerChip,
         });
-        this._bottomRow.add_child(this._dockerButton);
+        this.actor.add_child(this._dockerButton);
+
+        this.actor.add_child(new St.Label({
+            text: '\u2502',
+            style_class: 'rincon-separator',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+
+        this._weatherBox = new St.BoxLayout({
+            style_class: 'rincon-weather',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._weatherIcon = new St.Icon({
+            icon_name: 'weather-cloudy-symbolic',
+            icon_size: 22,
+            style_class: 'rincon-weather-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._weatherBox.add_child(this._weatherIcon);
+
+        const weatherText = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-weather-text',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._weatherTemp = new St.Label({
+            text: '--°',
+            style_class: 'rincon-weather-temp',
+        });
+        this._weatherDesc = new St.Label({
+            text: 'Clima --',
+            style_class: 'rincon-weather-desc',
+            width: 124,
+        });
+        this._weatherCity = new St.Label({
+            text: '',
+            style_class: 'rincon-weather-city',
+            width: 124,
+        });
+        for (const label of [this._weatherDesc, this._weatherCity]) {
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            label.clutter_text.line_wrap = false;
+        }
+        weatherText.add_child(this._weatherTemp);
+        weatherText.add_child(this._weatherDesc);
+        weatherText.add_child(this._weatherCity);
+        this._weatherBox.add_child(weatherText);
+        this.actor.add_child(this._weatherBox);
 
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
@@ -315,6 +391,9 @@ export class RinconBar {
         this._dockerButton.connect('clicked', () => this._dockerPopup?.toggle());
         this._updateDockerState(this._dockerMonitor.state);
 
+        this._weather = new WeatherMonitor(state => this._updateWeatherState(state));
+        this._updateWeatherState(this._weather.state);
+
         this._restorePosition();
         this._updateCursor();
     }
@@ -333,7 +412,7 @@ export class RinconBar {
             child: new St.Icon({
                 icon_name: iconName,
                 style_class: 'rincon-media-icon',
-                icon_size: 16,
+                icon_size: 15,
             }),
         });
         button.connect('clicked', () => callback());
@@ -341,38 +420,34 @@ export class RinconBar {
     }
 
     _makeStatChip(iconFile, initialText, color) {
-        const top = new St.BoxLayout({
-            style_class: 'rincon-stat-top',
+        const box = new St.BoxLayout({
+            style_class: 'rincon-stat-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        const icon = localIcon(iconFile, 14, 'rincon-stat-icon');
+        const icon = localIcon(iconFile, 12, 'rincon-stat-icon');
         const value = new St.Label({
             text: initialText,
             style_class: 'rincon-stat',
+            width: 56,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        top.add_child(icon);
-        top.add_child(value);
-
         const bar = new St.DrawingArea({
             style_class: 'rincon-stat-bar',
-            width: 64,
+            width: 44,
             height: 4,
+            y_align: Clutter.ActorAlign.CENTER,
         });
         const chip = {
-            box: new St.BoxLayout({
-                orientation: Clutter.Orientation.VERTICAL,
-                style_class: 'rincon-stat-chip',
-                y_align: Clutter.ActorAlign.CENTER,
-            }),
+            box,
             value,
             bar,
             percent: 0,
             color,
         };
         bar.connect('repaint', area => this._drawProgressBar(area, chip));
-        chip.box.add_child(top);
-        chip.box.add_child(bar);
+        box.add_child(icon);
+        box.add_child(value);
+        box.add_child(bar);
         return chip;
     }
 
@@ -383,7 +458,7 @@ export class RinconBar {
         const cr = area.get_context();
         try {
             const fraction = Math.min(1, Math.max(0, (chip.percent ?? 0) / 100));
-            cr.setSourceRGBA(1, 1, 1, 0.16);
+            cr.setSourceRGBA(1, 1, 1, 0.18);
             roundedRect(cr, 0, 0, width, height, height / 2);
             cr.fill();
             if (fraction > 0) {
@@ -401,25 +476,54 @@ export class RinconBar {
     _drawEqualizer(area) {
         if (this._destroyed || this._actorDisposed)
             return;
-        const [width, height] = area.get_surface_size();
+        const [surfaceWidth, surfaceHeight] = area.get_surface_size();
         const cr = area.get_context();
         try {
-            const barWidth = 3;
-            const gap = (width - barWidth * EQUALIZER_BARS) / (EQUALIZER_BARS - 1);
-            const alpha = this._equalizerPlaying ? 0.95 : 0.45;
-            cr.setSourceRGBA(0.62, 0.86, 1.0, alpha);
-            for (let i = 0; i < EQUALIZER_BARS; i++) {
-                let factor;
-                if (this._equalizerPlaying) {
-                    const wave = Math.sin(this._equalizerPhase + i * 1.15);
-                    factor = 0.25 + 0.75 * Math.abs(wave);
+            const pixel = EQUALIZER_PIXEL;
+            const gap = EQUALIZER_GAP;
+            const totalWidth = EQUALIZER_COLS * pixel + (EQUALIZER_COLS - 1) * gap;
+            const totalHeight = EQUALIZER_ROWS * pixel + (EQUALIZER_ROWS - 1) * gap;
+            const originX = Math.floor((surfaceWidth - totalWidth) / 2);
+            const originY = Math.floor((surfaceHeight - totalHeight) / 2);
+            const playing = this._equalizerPlaying;
+
+            for (let col = 0; col < EQUALIZER_COLS; col++) {
+                let level;
+                if (playing) {
+                    const wave = Math.sin(this._equalizerPhase + col * 0.95);
+                    const flutter = Math.sin(this._equalizerPhase * 0.43 + col * 1.7) * 0.35;
+                    level = Math.round(
+                        EQUALIZER_ROWS * (0.32 + 0.68 * Math.abs(wave + flutter * 0.5)));
                 } else {
-                    factor = 0.2;
+                    level = 1;
                 }
-                const barHeight = Math.max(2, factor * height);
-                const x = i * (barWidth + gap);
-                cr.rectangle(x, height - barHeight, barWidth, barHeight);
-                cr.fill();
+                level = Math.max(1, Math.min(EQUALIZER_ROWS, level));
+
+                for (let row = 0; row < level; row++) {
+                    const t = EQUALIZER_ROWS > 1 ? row / (EQUALIZER_ROWS - 1) : 0;
+                    const r = 0.25 + (1.0 - 0.25) * t;
+                    const g = 0.85 + (0.42 - 0.85) * t;
+                    const b = 1.0 + (0.86 - 1.0) * t;
+                    cr.setSourceRGBA(r, g, b, playing ? 0.95 : 0.5);
+                    cr.rectangle(
+                        originX + col * (pixel + gap),
+                        originY + (EQUALIZER_ROWS - 1 - row) * (pixel + gap),
+                        pixel, pixel);
+                    cr.fill();
+                }
+
+                if (playing) {
+                    const bob = Math.sin(this._equalizerPhase * 1.4 + col * 0.9) > 0 ? 1 : 0;
+                    const floatRow = level + bob;
+                    if (floatRow < EQUALIZER_ROWS) {
+                        cr.setSourceRGBA(1.0, 0.62, 0.92, 0.72);
+                        cr.rectangle(
+                            originX + col * (pixel + gap),
+                            originY + (EQUALIZER_ROWS - 1 - floatRow) * (pixel + gap),
+                            pixel, pixel);
+                        cr.fill();
+                    }
+                }
             }
         } finally {
             cr.$dispose();
@@ -446,9 +550,9 @@ export class RinconBar {
                 cr.fill();
             }
 
-            const knobX = Math.min(width - 4, Math.max(4, width * fraction));
+            const knobX = Math.min(width - 3.5, Math.max(3.5, width * fraction));
             cr.setSourceRGBA(0.95, 0.97, 1.0, 1);
-            cr.arc(knobX, height / 2, 4, 0, Math.PI * 2);
+            cr.arc(knobX, height / 2, 3.5, 0, Math.PI * 2);
             cr.fill();
         } finally {
             cr.$dispose();
@@ -481,7 +585,7 @@ export class RinconBar {
     }
 
     _updateArtwork(url) {
-        if (this._destroyed || !this._coverIcon)
+        if (this._destroyed || this._actorDisposed || !this._coverIcon)
             return;
 
         if (url === this._currentArtUrl)
@@ -538,7 +642,7 @@ export class RinconBar {
             GLib.PRIORITY_DEFAULT,
             cancellable,
             (source, res) => {
-                if (this._destroyed || token !== this._artToken)
+                if (this._destroyed || this._actorDisposed || token !== this._artToken)
                     return;
                 try {
                     source.copy_finish(res);
@@ -566,7 +670,7 @@ export class RinconBar {
     }
 
     _setEqualizerPlaying(playing) {
-        if (this._destroyed || !this._equalizer)
+        if (this._destroyed || this._actorDisposed || !this._equalizer)
             return;
         this._equalizerPlaying = playing;
         this._equalizer.opacity = playing ? 255 : INACTIVE_OPACITY;
@@ -580,7 +684,7 @@ export class RinconBar {
                         this._equalizerTimerId = 0;
                         return GLib.SOURCE_REMOVE;
                     }
-                    this._equalizerPhase += 0.5;
+                    this._equalizerPhase += 0.55;
                     this._equalizer?.queue_repaint();
                     return GLib.SOURCE_CONTINUE;
                 });
@@ -643,20 +747,41 @@ export class RinconBar {
     }
 
     _updateDockerState(state) {
-        if (this._destroyed || this._actorDisposed || !this._dockerLabel ||
-            !this._dockerButton)
+        if (this._destroyed || this._actorDisposed || !this._dockerTitleLabel ||
+            !this._dockerSubLabel || !this._dockerButton)
             return;
 
         if (state.available) {
-            this._dockerLabel.text = `Docker ${state.activeCount} · ` +
-                `${formatBytes(state.memoryBytes)} · ${formatBytes(state.diskBytes)}`;
+            this._dockerTitleLabel.text = `Docker ${state.activeCount}`;
+            this._dockerSubLabel.text = `${formatBytes(state.memoryBytes)} · ` +
+                `${formatBytes(state.diskBytes)}`;
             this._dockerButton.accessible_name = `Docker: ${state.activeCount} contenedores activos, ` +
                 `${formatBytes(state.memoryBytes)} de RAM, ${formatBytes(state.diskBytes)} en disco`;
         } else {
-            this._dockerLabel.text = 'Docker --';
+            this._dockerTitleLabel.text = 'Docker --';
+            this._dockerSubLabel.text = 'No disponible';
             this._dockerButton.accessible_name = 'Docker no disponible';
         }
         this._dockerPopup?.setState(state);
+    }
+
+    _updateWeatherState(state) {
+        if (this._destroyed || this._actorDisposed || !this._weatherTemp ||
+            !this._weatherDesc || !this._weatherCity || !this._weatherIcon)
+            return;
+
+        if (!state.available) {
+            this._weatherTemp.text = '--°';
+            this._weatherDesc.text = 'Clima --';
+            this._weatherCity.text = '';
+            this._weatherIcon.icon_name = 'weather-cloudy-symbolic';
+            return;
+        }
+
+        this._weatherTemp.text = `${Math.round(state.temperature)}°`;
+        this._weatherDesc.text = state.description;
+        this._weatherCity.text = state.city;
+        this._weatherIcon.icon_name = state.iconName;
     }
 
     _updateCursor() {
@@ -871,6 +996,9 @@ export class RinconBar {
         this._titleLabel = null;
         this._artistLabel = null;
         this._coverIcon = null;
+        this._mediaSection = null;
+        this._mediaMain = null;
+        this._controlsRow = null;
 
         if (this._artCancellable) {
             this._artCancellable.cancel();
@@ -902,8 +1030,18 @@ export class RinconBar {
             this._dockerPopup = null;
         }
         this._dockerButton = null;
-        this._dockerLabel = null;
-        this._bottomSeparator = null;
+        this._dockerTitleLabel = null;
+        this._dockerSubLabel = null;
+
+        if (this._weather) {
+            this._weather.destroy();
+            this._weather = null;
+        }
+        this._weatherBox = null;
+        this._weatherIcon = null;
+        this._weatherTemp = null;
+        this._weatherDesc = null;
+        this._weatherCity = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);
@@ -919,8 +1057,6 @@ export class RinconBar {
         this._panGesture = null;
         this._handle = null;
         this._handleLabel = null;
-        this._topRow = null;
-        this._bottomRow = null;
 
         if (this.actor) {
             Main.layoutManager.removeChrome(this.actor);

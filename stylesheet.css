@@ -1,28 +1,19 @@
 .rincon-bar {
-    background-color: rgba(28, 28, 32, 0.86);
+    background-color: rgba(28, 28, 32, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 14px;
-    padding: 6px 8px;
-    spacing: 5px;
+    padding: 5px 8px;
+    spacing: 6px;
     color: #ffffff;
 }
 
 .rincon-bar.dragging {
-    background-color: rgba(42, 42, 48, 0.94);
-}
-
-.rincon-row {
-    spacing: 5px;
-}
-
-.rincon-bottom-row {
-    padding-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.10);
+    background-color: rgba(42, 42, 48, 0.95);
 }
 
 .rincon-handle {
     border-radius: 9px;
-    padding: 4px 6px;
+    padding: 4px 5px;
 }
 
 .rincon-handle:hover {
@@ -31,7 +22,11 @@
 
 .rincon-handle-icon {
     color: rgba(255, 255, 255, 0.72);
-    font-size: 15px;
+    font-size: 14px;
+}
+
+.rincon-media-section {
+    spacing: 6px;
 }
 
 .rincon-cover {
@@ -42,9 +37,12 @@
     color: rgba(255, 255, 255, 0.78);
 }
 
+.rincon-media-main {
+    spacing: 2px;
+}
+
 .rincon-track-info {
-    spacing: 1px;
-    padding: 0 4px;
+    spacing: 0;
 }
 
 .rincon-track-title {
@@ -58,15 +56,17 @@
     font-size: 11px;
 }
 
+.rincon-controls-row {
+    spacing: 4px;
+}
+
 .rincon-media {
-    spacing: 2px;
-    border-left: 1px solid rgba(255, 255, 255, 0.14);
-    padding-left: 6px;
+    spacing: 1px;
 }
 
 .rincon-button {
-    border-radius: 9px;
-    padding: 5px 7px;
+    border-radius: 8px;
+    padding: 3px 5px;
 }
 
 .rincon-button:hover {
@@ -86,13 +86,13 @@
 }
 
 .rincon-volume {
-    spacing: 4px;
+    spacing: 3px;
     border-left: 1px solid rgba(255, 255, 255, 0.14);
-    padding-left: 6px;
+    padding-left: 5px;
 }
 
 .rincon-volume-button {
-    padding: 5px 6px;
+    padding: 3px 4px;
 }
 
 .rincon-volume-track {
@@ -100,14 +100,10 @@
 }
 
 .rincon-stats {
-    spacing: 12px;
-}
-
-.rincon-stat-chip {
     spacing: 2px;
 }
 
-.rincon-stat-top {
+.rincon-stat-chip {
     spacing: 4px;
 }
 
@@ -117,7 +113,7 @@
 
 .rincon-stat {
     color: rgba(255, 255, 255, 0.92);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
 }
 
@@ -127,12 +123,67 @@
 }
 
 .rincon-docker-button {
-    padding: 4px 7px;
+    padding: 3px 5px;
     border-radius: 8px;
 }
 
 .rincon-docker-chip {
     spacing: 5px;
+}
+
+.rincon-docker-text {
+    spacing: 0;
+}
+
+.rincon-docker-title-small {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.rincon-docker-sub {
+    color: rgba(255, 255, 255, 0.60);
+    font-size: 10px;
+}
+
+.rincon-weather {
+    spacing: 5px;
+    padding: 0 2px;
+}
+
+.rincon-weather-icon {
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.rincon-weather-text {
+    spacing: 0;
+}
+
+.rincon-weather-temp {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.rincon-weather-desc {
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 10px;
+}
+
+.rincon-weather-city {
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 9px;
+}
+
+/* Docker popup: the shell theme can render the popup box light, so force a
+   dark surface and explicit foreground colors for readability. */
+.rincon-docker-menu {
+    background-color: #1c1c20;
+    background-gradient-direction: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 14px;
+    padding: 10px 12px;
+    color: #ffffff;
 }
 
 .rincon-docker-popup {
@@ -157,7 +208,7 @@
 }
 
 .rincon-docker-breakdown {
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(255, 255, 255, 0.58);
     font-size: 10px;
 }
 
@@ -173,7 +224,7 @@
 .rincon-docker-row {
     spacing: 8px;
     padding: 5px 2px;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .rincon-docker-info {
@@ -187,7 +238,7 @@
 }
 
 .rincon-docker-status {
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 255, 255, 0.66);
     font-size: 10px;
 }
 
@@ -198,29 +249,29 @@
 .rincon-docker-action {
     padding: 3px 8px;
     border-radius: 6px;
-    background-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.14);
     color: #ffffff;
     font-size: 11px;
 }
 
 .rincon-docker-action:hover {
-    background-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.24);
 }
 
 .rincon-docker-action:active {
-    background-color: rgba(255, 255, 255, 0.32);
+    background-color: rgba(255, 255, 255, 0.34);
 }
 
 .rincon-docker-danger {
-    background-color: rgba(255, 95, 95, 0.24);
+    background-color: rgba(255, 95, 95, 0.28);
 }
 
 .rincon-docker-danger:hover {
-    background-color: rgba(255, 95, 95, 0.38);
+    background-color: rgba(255, 95, 95, 0.42);
 }
 
 .rincon-docker-empty {
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 255, 255, 0.66);
     font-size: 11px;
     padding: 6px 2px;
 }

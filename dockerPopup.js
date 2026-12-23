@@ -28,6 +28,7 @@ export class DockerPopup {
         this._destroyed = false;
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.TOP);
+        this._menu.box.add_style_class_name('rincon-docker-menu');
         Main.uiGroup.add_child(this._menu.actor);
         this._menu.actor.hide();
 
