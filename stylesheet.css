@@ -2,13 +2,22 @@
     background-color: rgba(28, 28, 32, 0.86);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 14px;
-    padding: 5px 8px;
-    spacing: 4px;
+    padding: 6px 8px;
+    spacing: 5px;
     color: #ffffff;
 }
 
 .rincon-bar.dragging {
     background-color: rgba(42, 42, 48, 0.94);
+}
+
+.rincon-row {
+    spacing: 5px;
+}
+
+.rincon-bottom-row {
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .rincon-handle {
@@ -23,6 +32,30 @@
 .rincon-handle-icon {
     color: rgba(255, 255, 255, 0.72);
     font-size: 15px;
+}
+
+.rincon-cover {
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 2px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.rincon-track-info {
+    spacing: 1px;
+    padding: 0 4px;
+}
+
+.rincon-track-title {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.rincon-track-artist {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 11px;
 }
 
 .rincon-media {
@@ -48,10 +81,38 @@
     color: #ffffff;
 }
 
-.rincon-stats {
-    spacing: 6px;
+.rincon-equalizer {
+    margin: 0 2px;
+}
+
+.rincon-volume {
+    spacing: 4px;
     border-left: 1px solid rgba(255, 255, 255, 0.14);
-    padding: 0 4px 0 8px;
+    padding-left: 6px;
+}
+
+.rincon-volume-button {
+    padding: 5px 6px;
+}
+
+.rincon-volume-track {
+    padding: 0;
+}
+
+.rincon-stats {
+    spacing: 12px;
+}
+
+.rincon-stat-chip {
+    spacing: 2px;
+}
+
+.rincon-stat-top {
+    spacing: 4px;
+}
+
+.rincon-stat-icon {
+    color: rgba(255, 255, 255, 0.78);
 }
 
 .rincon-stat {

@@ -20,7 +20,9 @@ export class StatsMonitor {
         this._prevCpu = null;
         this._cpuPercent = null;
         this._memoryText = '--';
+        this._memoryPercent = 0;
         this._swapText = '--';
+        this._swapPercent = 0;
 
         this._tick();
         this._timerId = GLib.timeout_add_seconds(
@@ -36,7 +38,9 @@ export class StatsMonitor {
         return {
             cpuPercent: this._cpuPercent,
             memoryText: this._memoryText,
+            memoryPercent: this._memoryPercent,
             swapText: this._swapText,
+            swapPercent: this._swapPercent,
         };
     }
 
@@ -131,7 +135,9 @@ export class StatsMonitor {
         const used = Math.max(0, total - available);
         const swapUsed = Math.max(0, swapTotal - swapFree);
         this._memoryText = formatMemory(used);
+        this._memoryPercent = (used / total) * 100;
         this._swapText = formatMemory(swapUsed);
+        this._swapPercent = swapTotal > 0 ? (swapUsed / swapTotal) * 100 : 0;
         this._notify();
     }
 

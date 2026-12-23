@@ -43,6 +43,9 @@ export class MediaController {
             hasPlayer: Boolean(player?.proxy),
             isPlaying: player?.playbackStatus === PLAYING,
             playerName: player?.busName ?? null,
+            title: player?.title ?? '',
+            artist: player?.artist ?? '',
+            artUrl: player?.artUrl ?? '',
         };
     }
 
@@ -112,6 +115,9 @@ export class MediaController {
             playbackStatus: 'Stopped',
             lastStatus: null,
             lastActiveAt: 0,
+            title: '',
+            artist: '',
+            artUrl: '',
         };
         this._players.set(busName, entry);
 
@@ -149,10 +155,12 @@ export class MediaController {
 
                 entry.proxy = proxy;
                 entry.playbackStatus = this._readPlaybackStatus(proxy);
+                this._readMetadata(entry, proxy);
                 entry.propsId = proxy.connect('g-properties-changed', () => {
                     if (this._destroyed)
                         return;
                     entry.playbackStatus = this._readPlaybackStatus(proxy);
+                    this._readMetadata(entry, proxy);
                     this._onPlayerChanged(entry);
                 });
 
@@ -189,6 +197,45 @@ export class MediaController {
         const variant = proxy.get_cached_property('PlaybackStatus');
         const status = variant ? variant.unpack() : 'Stopped';
         return typeof status === 'string' ? status : 'Stopped';
+    }
+
+    _readMetadata(entry, proxy) {
+        const variant = proxy.get_cached_property('Metadata');
+        if (!variant) {
+            entry.title = '';
+            entry.artist = '';
+            entry.artUrl = '';
+            return;
+        }
+
+        let metadata;
+        try {
+            metadata = variant.deepUnpack();
+        } catch {
+            metadata = {};
+        }
+
+        const unwrap = value => {
+            if (value && typeof value.unpack === 'function') {
+                try {
+                    return value.unpack();
+                } catch {
+                    return null;
+                }
+            }
+            return value;
+        };
+
+        const rawTitle = unwrap(metadata['xesam:title']);
+        const rawArtist = unwrap(metadata['xesam:artist']);
+        const rawArtUrl = unwrap(metadata['mpris:artUrl']);
+
+        entry.title = typeof rawTitle === 'string' ? rawTitle : '';
+        if (Array.isArray(rawArtist))
+            entry.artist = rawArtist.filter(value => typeof value === 'string').join(', ');
+        else
+            entry.artist = typeof rawArtist === 'string' ? rawArtist : '';
+        entry.artUrl = typeof rawArtUrl === 'string' ? rawArtUrl : '';
     }
 
     _onPlayerChanged(entry) {

@@ -1,14 +1,44 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {MediaController} from './media.js';
 import {StatsMonitor} from './stats.js';
+import {VolumeController, VOLUME_STEP} from './volume.js';
 
 const DEFAULT_MARGIN = 24;
 const INACTIVE_OPACITY = 96;
 const HANDLE_DOTS = '\u283f';
+const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
+
+const EQUALIZER_BARS = 5;
+const EQUALIZER_INTERVAL_MS = 100;
+const VOLUME_TRACK_WIDTH = 78;
+const VOLUME_TRACK_HEIGHT = 18;
+
+function localIcon(iconFile, size, styleClass) {
+    const file = Gio.File.new_for_path(
+        GLib.build_filenamev([EXTENSION_DIR, 'icons', iconFile]));
+    return new St.Icon({
+        gicon: new Gio.FileIcon({file}),
+        icon_size: size,
+        style_class: styleClass,
+    });
+}
+
+function roundedRect(cr, x, y, width, height, radius) {
+    const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+    cr.newSubPath();
+    cr.arc(x + width - r, y + r, r, -Math.PI / 2, 0);
+    cr.arc(x + width - r, y + height - r, r, 0, Math.PI / 2);
+    cr.arc(x + r, y + height - r, r, Math.PI / 2, Math.PI);
+    cr.arc(x + r, y + r, r, Math.PI, (3 * Math.PI) / 2);
+    cr.closePath();
+}
 
 /**
  * Floating bar: builds the actor, handles dragging from the grip and
@@ -26,14 +56,34 @@ export class RinconBar {
         this._dragSize = null;
         this._dragAreas = null;
 
+        this._artCache = new Map();
+        this._artCancellable = null;
+        this._artToken = 0;
+        this._currentArtUrl = null;
+
+        this._equalizerPhase = 0;
+        this._equalizerTimerId = 0;
+        this._equalizerPlaying = false;
+
+        this._volume = 0;
+        this._volumeMuted = false;
+        this._volumeAvailable = false;
+
         this.actor = new St.BoxLayout({
             name: 'rinconBar',
             style_class: 'rincon-bar',
+            orientation: Clutter.Orientation.VERTICAL,
             reactive: true,
             track_hover: true,
             x_expand: false,
             y_expand: false,
         });
+
+        this._topRow = new St.BoxLayout({
+            style_class: 'rincon-row rincon-top-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.actor.add_child(this._topRow);
 
         this._handle = new St.Bin({
             name: 'rinconHandle',
@@ -55,7 +105,39 @@ export class RinconBar {
             this._handleHovered = this._handle.hover;
             this._updateCursor();
         });
-        this.actor.add_child(this._handle);
+        this._topRow.add_child(this._handle);
+
+        this._coverIcon = new St.Icon({
+            icon_name: 'folder-music-symbolic',
+            icon_size: 40,
+            style_class: 'rincon-cover',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._topRow.add_child(this._coverIcon);
+
+        this._trackBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-track-info',
+            width: 168,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._titleLabel = new St.Label({
+            text: 'Sin reproducción',
+            style_class: 'rincon-track-title',
+            x_expand: true,
+        });
+        this._artistLabel = new St.Label({
+            text: 'Sin reproductor',
+            style_class: 'rincon-track-artist',
+            x_expand: true,
+        });
+        for (const label of [this._titleLabel, this._artistLabel]) {
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            label.clutter_text.line_wrap = false;
+        }
+        this._trackBox.add_child(this._titleLabel);
+        this._trackBox.add_child(this._artistLabel);
+        this._topRow.add_child(this._trackBox);
 
         this._mediaBox = new St.BoxLayout({
             style_class: 'rincon-media',
@@ -71,49 +153,92 @@ export class RinconBar {
         this._mediaBox.add_child(this._prevButton);
         this._mediaBox.add_child(this._playPauseButton);
         this._mediaBox.add_child(this._nextButton);
-        this.actor.add_child(this._mediaBox);
+        this._topRow.add_child(this._mediaBox);
 
-        this._media = new MediaController(state => this._updateMediaState(state));
-        this._updateMediaState(this._media.state);
+        this._equalizer = new St.DrawingArea({
+            style_class: 'rincon-equalizer',
+            width: 30,
+            height: 22,
+            y_align: Clutter.ActorAlign.CENTER,
+            opacity: INACTIVE_OPACITY,
+        });
+        this._equalizer.connect('repaint', area => this._drawEqualizer(area));
+        this._topRow.add_child(this._equalizer);
+
+        this._volumeBox = new St.BoxLayout({
+            style_class: 'rincon-volume',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._volumeButton = new St.Button({
+            style_class: 'rincon-button rincon-volume-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Silenciar o activar sonido',
+            child: new St.Icon({
+                icon_name: 'audio-volume-muted-symbolic',
+                style_class: 'rincon-media-icon',
+                icon_size: 16,
+            }),
+        });
+        this._volumeButton.connect('clicked', () => this._volumeController?.toggleMute());
+        this._connect(this._volumeBox, 'scroll-event', (actor, event) => {
+            if (!this._volumeController)
+                return Clutter.EVENT_PROPAGATE;
+            const direction = event.get_scroll_direction();
+            if (direction === Clutter.ScrollDirection.UP) {
+                this._volumeController.step(VOLUME_STEP);
+                return Clutter.EVENT_STOP;
+            }
+            if (direction === Clutter.ScrollDirection.DOWN) {
+                this._volumeController.step(-VOLUME_STEP);
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._volumeTrack = new St.DrawingArea({
+            style_class: 'rincon-volume-track',
+            width: VOLUME_TRACK_WIDTH,
+            height: VOLUME_TRACK_HEIGHT,
+            reactive: true,
+            track_hover: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._volumeTrack.connect('repaint', area => this._drawVolumeTrack(area));
+        this._connect(this._volumeTrack, 'button-press-event', (actor, event) => {
+            if (event.get_button() !== 1 || !this._volumeController)
+                return Clutter.EVENT_PROPAGATE;
+            this._setVolumeFromEvent(event);
+            return Clutter.EVENT_STOP;
+        });
+        this._connect(this._volumeTrack, 'motion-event', (actor, event) => {
+            if (!(event.get_state() & Clutter.ModifierType.BUTTON1_MASK) ||
+                !this._volumeController)
+                return Clutter.EVENT_PROPAGATE;
+            this._setVolumeFromEvent(event);
+            return Clutter.EVENT_STOP;
+        });
+        this._volumeBox.add_child(this._volumeButton);
+        this._volumeBox.add_child(this._volumeTrack);
+        this._topRow.add_child(this._volumeBox);
+
+        this._bottomRow = new St.BoxLayout({
+            style_class: 'rincon-row rincon-bottom-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.actor.add_child(this._bottomRow);
 
         this._statsBox = new St.BoxLayout({
             style_class: 'rincon-stats',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._cpuLabel = new St.Label({
-            text: 'CPU --%',
-            style_class: 'rincon-stat',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._ramLabel = new St.Label({
-            text: 'RAM --',
-            style_class: 'rincon-stat',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._swapLabel = new St.Label({
-            text: 'SWAP --',
-            style_class: 'rincon-stat',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._statsSeparator = new St.Label({
-            text: '\u2502',
-            style_class: 'rincon-separator',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._statsSeparator2 = new St.Label({
-            text: '\u2502',
-            style_class: 'rincon-separator',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._statsBox.add_child(this._cpuLabel);
-        this._statsBox.add_child(this._statsSeparator);
-        this._statsBox.add_child(this._ramLabel);
-        this._statsBox.add_child(this._statsSeparator2);
-        this._statsBox.add_child(this._swapLabel);
-        this.actor.add_child(this._statsBox);
-
-        this._stats = new StatsMonitor(state => this._updateStats(state));
-        this._updateStats(this._stats.state);
+        this._cpuChip = this._makeStatChip('cpu-symbolic.svg', '--%', [0.49, 0.76, 1.0]);
+        this._ramChip = this._makeStatChip('memory-symbolic.svg', '--', [0.56, 0.87, 0.62]);
+        this._swapChip = this._makeStatChip('swap-symbolic.svg', '--', [0.98, 0.75, 0.45]);
+        this._statsBox.add_child(this._cpuChip.box);
+        this._statsBox.add_child(this._ramChip.box);
+        this._statsBox.add_child(this._swapChip.box);
+        this._bottomRow.add_child(this._statsBox);
 
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
@@ -135,6 +260,15 @@ export class RinconBar {
             () => this._onMonitorsOrWorkareasChanged());
         this._connect(this.actor, 'notify::width', () => this._onSizeChanged());
         this._connect(this.actor, 'notify::height', () => this._onSizeChanged());
+
+        this._volumeController = new VolumeController(state => this._updateVolumeState(state));
+        this._updateVolumeState(this._volumeController.state);
+
+        this._media = new MediaController(state => this._updateMediaState(state));
+        this._updateMediaState(this._media.state);
+
+        this._stats = new StatsMonitor(state => this._updateStats(state));
+        this._updateStats(this._stats.state);
 
         this._restorePosition();
         this._updateCursor();
@@ -161,6 +295,252 @@ export class RinconBar {
         return button;
     }
 
+    _makeStatChip(iconFile, initialText, color) {
+        const top = new St.BoxLayout({
+            style_class: 'rincon-stat-top',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const icon = localIcon(iconFile, 14, 'rincon-stat-icon');
+        const value = new St.Label({
+            text: initialText,
+            style_class: 'rincon-stat',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        top.add_child(icon);
+        top.add_child(value);
+
+        const bar = new St.DrawingArea({
+            style_class: 'rincon-stat-bar',
+            width: 64,
+            height: 4,
+        });
+        const chip = {
+            box: new St.BoxLayout({
+                orientation: Clutter.Orientation.VERTICAL,
+                style_class: 'rincon-stat-chip',
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
+            value,
+            bar,
+            percent: 0,
+            color,
+        };
+        bar.connect('repaint', area => this._drawProgressBar(area, chip));
+        chip.box.add_child(top);
+        chip.box.add_child(bar);
+        return chip;
+    }
+
+    _drawProgressBar(area, chip) {
+        if (this._destroyed)
+            return;
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        try {
+            const fraction = Math.min(1, Math.max(0, (chip.percent ?? 0) / 100));
+            cr.setSourceRGBA(1, 1, 1, 0.16);
+            roundedRect(cr, 0, 0, width, height, height / 2);
+            cr.fill();
+            if (fraction > 0) {
+                const fillWidth = Math.max(height, width * fraction);
+                const [r, g, b] = chip.color;
+                cr.setSourceRGBA(r, g, b, 0.95);
+                roundedRect(cr, 0, 0, fillWidth, height, height / 2);
+                cr.fill();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    _drawEqualizer(area) {
+        if (this._destroyed)
+            return;
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        try {
+            const barWidth = 3;
+            const gap = (width - barWidth * EQUALIZER_BARS) / (EQUALIZER_BARS - 1);
+            const alpha = this._equalizerPlaying ? 0.95 : 0.45;
+            cr.setSourceRGBA(0.62, 0.86, 1.0, alpha);
+            for (let i = 0; i < EQUALIZER_BARS; i++) {
+                let factor;
+                if (this._equalizerPlaying) {
+                    const wave = Math.sin(this._equalizerPhase + i * 1.15);
+                    factor = 0.25 + 0.75 * Math.abs(wave);
+                } else {
+                    factor = 0.2;
+                }
+                const barHeight = Math.max(2, factor * height);
+                const x = i * (barWidth + gap);
+                cr.rectangle(x, height - barHeight, barWidth, barHeight);
+                cr.fill();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    _drawVolumeTrack(area) {
+        if (this._destroyed)
+            return;
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        try {
+            const trackHeight = 4;
+            const y = (height - trackHeight) / 2;
+            cr.setSourceRGBA(1, 1, 1, 0.18);
+            roundedRect(cr, 0, y, width, trackHeight, trackHeight / 2);
+            cr.fill();
+
+            const fraction = this._volumeMuted ? 0 : this._volume;
+            if (fraction > 0) {
+                const fillWidth = Math.max(trackHeight, width * fraction);
+                cr.setSourceRGBA(0.55, 0.82, 1.0, 0.95);
+                roundedRect(cr, 0, y, fillWidth, trackHeight, trackHeight / 2);
+                cr.fill();
+            }
+
+            const knobX = Math.min(width - 4, Math.max(4, width * fraction));
+            cr.setSourceRGBA(0.95, 0.97, 1.0, 1);
+            cr.arc(knobX, height / 2, 4, 0, Math.PI * 2);
+            cr.fill();
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    _setVolumeFromEvent(event) {
+        const [stageX] = event.get_coords();
+        const [actorX] = this._volumeTrack.get_transformed_position();
+        const width = this._volumeTrack.width || VOLUME_TRACK_WIDTH;
+        const fraction = (stageX - actorX) / width;
+        this._volumeController?.setVolume(fraction);
+    }
+
+    _updateVolumeState(state) {
+        if (this._destroyed || !this._volumeButton)
+            return;
+
+        this._volume = state.volume;
+        this._volumeMuted = state.muted;
+        this._volumeAvailable = state.available;
+
+        const opacity = state.available ? 255 : INACTIVE_OPACITY;
+        this._volumeButton.reactive = state.available;
+        this._volumeButton.opacity = opacity;
+        this._volumeButton.child.icon_name = state.iconName;
+        this._volumeTrack.opacity = opacity;
+        this._volumeTrack.queue_repaint();
+    }
+
+    _updateArtwork(url) {
+        if (this._destroyed || !this._coverIcon)
+            return;
+
+        if (url === this._currentArtUrl)
+            return;
+        this._currentArtUrl = url;
+        const token = ++this._artToken;
+
+        if (this._artCancellable) {
+            this._artCancellable.cancel();
+            this._artCancellable = null;
+        }
+
+        if (!url) {
+            this._setCoverPlaceholder();
+            return;
+        }
+
+        if (url.startsWith('file://')) {
+            try {
+                this._setCoverFile(Gio.File.new_for_uri(url));
+            } catch {
+                this._setCoverPlaceholder();
+            }
+            return;
+        }
+
+        if (!/^https?:\/\//i.test(url)) {
+            this._setCoverPlaceholder();
+            return;
+        }
+
+        const cached = this._artCache.get(url);
+        if (cached && cached.query_exists(null)) {
+            this._setCoverFile(cached);
+            return;
+        }
+
+        this._setCoverPlaceholder();
+        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'rincon', 'art']);
+        try {
+            GLib.mkdir_with_parents(dir, 0o755);
+        } catch {
+            return;
+        }
+
+        const hash = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, url, -1);
+        const destination = Gio.File.new_for_path(GLib.build_filenamev([dir, `art-${hash}`]));
+        const cancellable = new Gio.Cancellable();
+        this._artCancellable = cancellable;
+
+        Gio.File.new_for_uri(url).copy_async(
+            destination,
+            Gio.FileCopyFlags.OVERWRITE,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (source, res) => {
+                if (this._destroyed || token !== this._artToken)
+                    return;
+                try {
+                    source.copy_finish(res);
+                } catch (e) {
+                    if (!cancellable.is_cancelled())
+                        console.warn(`[rincon] No se pudo descargar la carátula: ${e.message}`);
+                    return;
+                }
+                this._artCache.set(url, destination);
+                this._setCoverFile(destination);
+            });
+    }
+
+    _setCoverFile(file) {
+        if (!this._coverIcon)
+            return;
+        this._coverIcon.gicon = new Gio.FileIcon({file});
+    }
+
+    _setCoverPlaceholder() {
+        if (!this._coverIcon)
+            return;
+        this._coverIcon.gicon = null;
+        this._coverIcon.icon_name = 'folder-music-symbolic';
+    }
+
+    _setEqualizerPlaying(playing) {
+        if (this._destroyed || !this._equalizer)
+            return;
+        this._equalizerPlaying = playing;
+        this._equalizer.opacity = playing ? 255 : INACTIVE_OPACITY;
+
+        if (playing && !this._equalizerTimerId) {
+            this._equalizerTimerId = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                EQUALIZER_INTERVAL_MS,
+                () => {
+                    this._equalizerPhase += 0.5;
+                    this._equalizer?.queue_repaint();
+                    return GLib.SOURCE_CONTINUE;
+                });
+        } else if (!playing && this._equalizerTimerId) {
+            GLib.source_remove(this._equalizerTimerId);
+            this._equalizerTimerId = 0;
+        }
+        this._equalizer.queue_repaint();
+    }
+
     _updateMediaState(state) {
         if (this._destroyed || !this._mediaBox)
             return;
@@ -178,17 +558,36 @@ export class RinconBar {
         this._playPauseButton.child.icon_name = hasPlayer && state.isPlaying
             ? 'media-playback-pause-symbolic'
             : 'media-playback-start-symbolic';
+
+        if (hasPlayer) {
+            this._titleLabel.text = state.title || 'Sin título';
+            this._artistLabel.text = state.artist || state.playerName || '';
+        } else {
+            this._titleLabel.text = 'Sin reproducción';
+            this._artistLabel.text = 'Sin reproductor';
+        }
+
+        this._updateArtwork(hasPlayer ? state.artUrl : '');
+        this._setEqualizerPlaying(hasPlayer && state.isPlaying);
     }
 
     _updateStats(state) {
         if (this._destroyed || !this._statsBox)
             return;
 
-        this._cpuLabel.text = state.cpuPercent === null
-            ? 'CPU --%'
-            : `CPU ${Math.round(state.cpuPercent)}%`;
-        this._ramLabel.text = `RAM ${state.memoryText}`;
-        this._swapLabel.text = `SWAP ${state.swapText}`;
+        this._cpuChip.value.text = state.cpuPercent === null
+            ? '--%'
+            : `${Math.round(state.cpuPercent)}%`;
+        this._cpuChip.percent = state.cpuPercent ?? 0;
+        this._cpuChip.bar.queue_repaint();
+
+        this._ramChip.value.text = state.memoryText;
+        this._ramChip.percent = state.memoryPercent ?? 0;
+        this._ramChip.bar.queue_repaint();
+
+        this._swapChip.value.text = state.swapText;
+        this._swapChip.percent = state.swapPercent ?? 0;
+        this._swapChip.bar.queue_repaint();
     }
 
     _updateCursor() {
@@ -383,6 +782,14 @@ export class RinconBar {
             return;
         this._destroyed = true;
 
+        if (this._volumeController) {
+            this._volumeController.destroy();
+            this._volumeController = null;
+        }
+        this._volumeBox = null;
+        this._volumeButton = null;
+        this._volumeTrack = null;
+
         if (this._media) {
             this._media.destroy();
             this._media = null;
@@ -391,17 +798,31 @@ export class RinconBar {
         this._prevButton = null;
         this._playPauseButton = null;
         this._nextButton = null;
+        this._trackBox = null;
+        this._titleLabel = null;
+        this._artistLabel = null;
+        this._coverIcon = null;
+
+        if (this._artCancellable) {
+            this._artCancellable.cancel();
+            this._artCancellable = null;
+        }
+        this._artCache.clear();
+
+        if (this._equalizerTimerId) {
+            GLib.source_remove(this._equalizerTimerId);
+            this._equalizerTimerId = 0;
+        }
+        this._equalizer = null;
 
         if (this._stats) {
             this._stats.destroy();
             this._stats = null;
         }
         this._statsBox = null;
-        this._cpuLabel = null;
-        this._ramLabel = null;
-        this._swapLabel = null;
-        this._statsSeparator = null;
-        this._statsSeparator2 = null;
+        this._cpuChip = null;
+        this._ramChip = null;
+        this._swapChip = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);
@@ -417,6 +838,8 @@ export class RinconBar {
         this._panGesture = null;
         this._handle = null;
         this._handleLabel = null;
+        this._topRow = null;
+        this._bottomRow = null;
 
         if (this.actor) {
             Main.layoutManager.removeChrome(this.actor);

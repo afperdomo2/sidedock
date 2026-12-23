@@ -10,19 +10,21 @@ if ! command -v glib-compile-schemas >/dev/null 2>&1; then
     exit 1
 fi
 
-mkdir -p "$DEST/schemas"
+mkdir -p "$DEST/schemas" "$DEST/icons"
 
-for file in metadata.json extension.js bar.js media.js stats.js stylesheet.css; do
-    if [[ -f "$SRC_DIR/$file" ]]; then
-        install -m 644 "$SRC_DIR/$file" "$DEST/$file"
+for file in "$SRC_DIR"/*.js "$SRC_DIR"/metadata.json "$SRC_DIR"/stylesheet.css; do
+    if [[ -f "$file" ]]; then
+        install -m 644 "$file" "$DEST/$(basename "$file")"
     fi
 done
+
+if compgen -G "$SRC_DIR/icons/*.svg" >/dev/null; then
+    install -m 644 "$SRC_DIR"/icons/*.svg "$DEST/icons/"
+fi
 
 install -m 644 "$SRC_DIR/schemas/"*.xml "$DEST/schemas/"
 glib-compile-schemas "$DEST/schemas"
 
 echo "Rincón instalada en: $DEST"
 echo "Para probar en una sesión de desarrollo:"
-echo "  dbus-run-session gnome-shell --devkit --wayland"
-echo "Y dentro de la sesión:"
-echo "  gnome-extensions enable $UUID"
+echo "  make dev"

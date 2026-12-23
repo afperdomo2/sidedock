@@ -1,8 +1,9 @@
 # Rincón
 
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra desde
-el asa `⠿`, recuerda su posición, se oculta en pantalla completa y (en las fases
-siguientes) controla el reproductor activo y muestra CPU y RAM.
+el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla el
+reproductor activo (carátula, controles, ecualizador y volumen del sistema) y
+muestra CPU, RAM y SWAP con iconos y mini-barras.
 
 > Nombre provisional. UUID de la extensión: `rincon@felipe`.
 
@@ -124,23 +125,31 @@ make dev
   `⏯` en la barra: el video debe pausarse o reanudarse y el icono debe cambiar
   entre pausa y reproducción. Prueba `⏮` y `⏭`. Sin reproductor abierto, los tres
   botones deben verse atenuados y no responder.
-- **F3**: compara `CPU` y `RAM` con el Monitor del sistema mientras la barra se
-  actualiza cada 2 segundos. La CPU puede variar ligeramente por el muestreo,
-  pero debe seguir la misma tendencia; la RAM debe coincidir con la memoria usada.
+- **F3**: compara los valores de CPU, RAM y SWAP con el Monitor del sistema
+  mientras la barra se actualiza cada 2 segundos. La CPU puede variar ligeramente
+  por el muestreo, pero debe seguir la misma tendencia; la RAM y la SWAP deben
+  coincidir con la memoria usada.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
 ## Uso
 
+La barra tiene dos filas: arriba el reproductor y el volumen del sistema; abajo
+las estadísticas del sistema.
+
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento).
-- Los botones `⏮`, `⏯` y `⏭` controlan el reproductor activo por MPRIS
-  (Spotify, Chrome, VLC, etc.). El icono central muestra pausa mientras suena y
-  reproducción cuando está pausado. Si no hay reproductor, los botones quedan
-  atenuados y desactivados.
-- Las etiquetas `CPU`, `RAM` y `SWAP` se actualizan cada 2 segundos leyendo
-  `/proc/stat` y `/proc/meminfo` de forma asíncrona. La CPU es el porcentaje de
-  uso desde la lectura anterior, la RAM es la memoria usada
-  (`MemTotal - MemAvailable`) y la SWAP es la swap usada
+- **Reproductor**: muestra la carátula, el título y el artista del reproductor
+  activo por MPRIS (Chrome, VLC, Spotify, etc.), los botones `⏮`, `⏯`, `⏭` y un
+  ecualizador animado mientras suena. Si no hay reproductor, los controles quedan
+  atenuados y desactivados, la carátula muestra un icono musical y el
+  ecualizador queda quieto.
+- **Volumen del sistema**: icono de altavoz (clic para silenciar/activar) y barra
+  arrastrable; la rueda del ratón sobre el bloque sube o baja el volumen en
+  pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
+- **CPU, RAM y SWAP**: cada valor lleva un icono y una mini-barra de progreso.
+  Se actualizan cada 2 segundos leyendo `/proc/stat` y `/proc/meminfo` de forma
+  asíncrona. La CPU es el porcentaje de uso desde la lectura anterior, la RAM es
+  la memoria usada (`MemTotal - MemAvailable`) y la SWAP es la swap usada
   (`SwapTotal - SwapFree`).
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
@@ -165,15 +174,19 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 - **F1**: barra visible, arrastrable y con posición persistente.
 - **F2**: controles del reproductor por MPRIS con estado en tiempo real.
 - **F3**: CPU, RAM y SWAP leídas de `/proc` cada 2 segundos de forma asíncrona.
+- **F4**: carátula, título/artista, ecualizador, volumen del sistema (Gvc),
+  iconos y mini-barras de CPU/RAM/SWAP y layout de dos filas.
 
 ## Estructura
 
 | Archivo | Responsabilidad |
 |---|---|
 | `extension.js` | Ciclo de vida `enable()` / `disable()`. |
-| `bar.js` | Actor de la barra, arrastre, límites y GSettings. |
-| `media.js` | Cliente MPRIS por D-Bus: reproductores, estado y controles. |
+| `bar.js` | Actor de la barra, filas, arrastre, límites y GSettings. |
+| `media.js` | Cliente MPRIS por D-Bus: reproductores, metadatos y controles. |
+| `volume.js` | Volumen del sistema mediante Gvc. |
 | `stats.js` | Lectura asíncrona de `/proc/stat` y `/proc/meminfo`. |
+| `icons/` | Iconos SVG symbolic propios (CPU, RAM, SWAP, Docker). |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra. |
 | `install.sh` | Instalación local para pruebas. |
