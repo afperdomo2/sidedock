@@ -20,12 +20,15 @@ const HANDLE_DOTS = '\u283f';
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
 const EQUALIZER_COLS = 8;
-const EQUALIZER_ROWS = 6;
+const EQUALIZER_ROWS = 12;
 const EQUALIZER_PIXEL = 2;
 const EQUALIZER_GAP = 1;
 const EQUALIZER_INTERVAL_MS = 110;
-const VOLUME_TRACK_WIDTH = 62;
+const TRACK_WIDTH = 158;
+const PROGRESS_TRACK_HEIGHT = 14;
+const VOLUME_TRACK_WIDTH = 48;
 const VOLUME_TRACK_HEIGHT = 16;
+const SEEK_THROTTLE_MS = 100;
 const DOCKER_MAX_DOTS = 8;
 const DOCKER_PULSE_INTERVAL_MS = 650;
 
@@ -77,6 +80,13 @@ export class RinconBar {
         this._equalizerPhase = 0;
         this._equalizerTimerId = 0;
         this._equalizerPlaying = false;
+
+        this._mediaPosition = 0;
+        this._mediaDuration = 0;
+        this._seekTarget = null;
+        this._seekTimerId = 0;
+        this._volumeTrackHovered = false;
+        this._progressTrackHovered = false;
 
         this._volume = 0;
         this._volumeMuted = false;
@@ -141,7 +151,7 @@ export class RinconBar {
         this._trackBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-track-info',
-            width: 188,
+            width: TRACK_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._titleLabel = new St.Label({
@@ -162,12 +172,53 @@ export class RinconBar {
         this._trackBox.add_child(this._artistLabel);
         this._mediaMain.add_child(this._trackBox);
 
+        this._progressTrack = new St.DrawingArea({
+            style_class: 'rincon-progress-track',
+            width: TRACK_WIDTH,
+            height: PROGRESS_TRACK_HEIGHT,
+            reactive: true,
+            track_hover: true,
+            y_align: Clutter.ActorAlign.CENTER,
+            opacity: INACTIVE_OPACITY,
+        });
+        this._progressTrack.connect('repaint', area => this._drawProgressTrack(area));
+        this._connect(this._progressTrack, 'notify::hover', () => {
+            this._progressTrackHovered = Boolean(this._progressTrack?.hover);
+            this._progressTrack?.queue_repaint();
+        });
+        this._connect(this._progressTrack, 'button-press-event', (actor, event) => {
+            if (event.get_button() !== 1 || !this._media)
+                return Clutter.EVENT_PROPAGATE;
+            this._setProgressFromEvent(event);
+            return Clutter.EVENT_STOP;
+        });
+        this._connect(this._progressTrack, 'motion-event', (actor, event) => {
+            if (!(event.get_state() & Clutter.ModifierType.BUTTON1_MASK) ||
+                !this._media)
+                return Clutter.EVENT_PROPAGATE;
+            this._setProgressFromEvent(event);
+            return Clutter.EVENT_STOP;
+        });
+        this._mediaMain.add_child(this._progressTrack);
+
         this._controlsRow = new St.BoxLayout({
             style_class: 'rincon-controls-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._mediaMain.add_child(this._controlsRow);
         this._mediaSection.add_child(this._mediaMain);
+
+        this._equalizer = new St.DrawingArea({
+            style_class: 'rincon-equalizer',
+            width: EQUALIZER_COLS * EQUALIZER_PIXEL +
+                (EQUALIZER_COLS - 1) * EQUALIZER_GAP,
+            height: EQUALIZER_ROWS * EQUALIZER_PIXEL +
+                (EQUALIZER_ROWS - 1) * EQUALIZER_GAP,
+            y_align: Clutter.ActorAlign.CENTER,
+            opacity: INACTIVE_OPACITY,
+        });
+        this._equalizer.connect('repaint', area => this._drawEqualizer(area));
+        this._mediaSection.add_child(this._equalizer);
 
         this._mediaBox = new St.BoxLayout({
             style_class: 'rincon-media',
@@ -184,18 +235,6 @@ export class RinconBar {
         this._mediaBox.add_child(this._playPauseButton);
         this._mediaBox.add_child(this._nextButton);
         this._controlsRow.add_child(this._mediaBox);
-
-        this._equalizer = new St.DrawingArea({
-            style_class: 'rincon-equalizer',
-            width: EQUALIZER_COLS * EQUALIZER_PIXEL +
-                (EQUALIZER_COLS - 1) * EQUALIZER_GAP,
-            height: EQUALIZER_ROWS * EQUALIZER_PIXEL +
-                (EQUALIZER_ROWS - 1) * EQUALIZER_GAP,
-            y_align: Clutter.ActorAlign.CENTER,
-            opacity: INACTIVE_OPACITY,
-        });
-        this._equalizer.connect('repaint', area => this._drawEqualizer(area));
-        this._controlsRow.add_child(this._equalizer);
 
         this._volumeBox = new St.BoxLayout({
             style_class: 'rincon-volume',
@@ -237,6 +276,10 @@ export class RinconBar {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._volumeTrack.connect('repaint', area => this._drawVolumeTrack(area));
+        this._connect(this._volumeTrack, 'notify::hover', () => {
+            this._volumeTrackHovered = Boolean(this._volumeTrack?.hover);
+            this._volumeTrack?.queue_repaint();
+        });
         this._connect(this._volumeTrack, 'button-press-event', (actor, event) => {
             if (event.get_button() !== 1 || !this._volumeController)
                 return Clutter.EVENT_PROPAGATE;
@@ -268,9 +311,11 @@ export class RinconBar {
         this._cpuChip = this._makeStatChip('cpu-symbolic.svg', '--%', [0.49, 0.76, 1.0]);
         this._ramChip = this._makeStatChip('memory-symbolic.svg', '--', [0.56, 0.87, 0.62]);
         this._swapChip = this._makeStatChip('swap-symbolic.svg', '--', [0.98, 0.75, 0.45]);
+        this._diskChip = this._makeStatChip('disk-symbolic.svg', '--%', [0.78, 0.65, 1.0]);
         this._statsBox.add_child(this._cpuChip.box);
         this._statsBox.add_child(this._ramChip.box);
         this._statsBox.add_child(this._swapChip.box);
+        this._statsBox.add_child(this._diskChip.box);
         this.actor.add_child(this._statsBox);
 
         this.actor.add_child(new St.Label({
@@ -283,7 +328,7 @@ export class RinconBar {
             style_class: 'rincon-docker-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        dockerChip.add_child(localIcon('docker-symbolic.svg', 20, 'rincon-docker-logo'));
+        dockerChip.add_child(localIcon('docker-symbolic.svg', 17, 'rincon-docker-logo'));
         const dockerTextBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-docker-text',
@@ -336,7 +381,7 @@ export class RinconBar {
             style_class: 'rincon-weather',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._weatherIcon = localIcon('weather/cloudy.svg', 22, 'rincon-weather-icon');
+        this._weatherIcon = localIcon('weather/cloudy.svg', 20, 'rincon-weather-icon');
         this._weatherBox.add_child(this._weatherIcon);
 
         const weatherText = new St.BoxLayout({
@@ -351,12 +396,12 @@ export class RinconBar {
         this._weatherDesc = new St.Label({
             text: 'Clima --',
             style_class: 'rincon-weather-desc',
-            width: 92,
+            width: 78,
         });
         this._weatherCity = new St.Label({
             text: '',
             style_class: 'rincon-weather-city',
-            width: 92,
+            width: 78,
         });
         for (const label of [this._weatherDesc, this._weatherCity]) {
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
@@ -405,6 +450,10 @@ export class RinconBar {
             if (this._dockerPulseTimerId) {
                 GLib.source_remove(this._dockerPulseTimerId);
                 this._dockerPulseTimerId = 0;
+            }
+            if (this._seekTimerId) {
+                GLib.source_remove(this._seekTimerId);
+                this._seekTimerId = 0;
             }
         });
 
@@ -464,12 +513,12 @@ export class RinconBar {
         const value = new St.Label({
             text: initialText,
             style_class: 'rincon-stat',
-            width: 56,
+            width: 42,
             y_align: Clutter.ActorAlign.CENTER,
         });
         const bar = new St.DrawingArea({
             style_class: 'rincon-stat-bar',
-            width: 44,
+            width: 40,
             height: 4,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -586,12 +635,77 @@ export class RinconBar {
                 cr.fill();
             }
 
-            const knobX = Math.min(width - 3.5, Math.max(3.5, width * fraction));
+            const radius = this._volumeTrackHovered ? 5.2 : 3.5;
+            const knobX = Math.min(width - radius, Math.max(radius, width * fraction));
             cr.setSourceRGBA(0.95, 0.97, 1.0, 1);
-            cr.arc(knobX, height / 2, 3.5, 0, Math.PI * 2);
+            cr.arc(knobX, height / 2, radius, 0, Math.PI * 2);
             cr.fill();
         } finally {
             cr.$dispose();
+        }
+    }
+
+    _drawProgressTrack(area) {
+        if (this._destroyed || this._actorDisposed)
+            return;
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        try {
+            const trackHeight = 4;
+            const y = (height - trackHeight) / 2;
+            cr.setSourceRGBA(1, 1, 1, 0.18);
+            roundedRect(cr, 0, y, width, trackHeight, trackHeight / 2);
+            cr.fill();
+
+            let fraction = 0;
+            if (this._seekTarget !== null) {
+                fraction = this._seekTarget;
+            } else if (this._mediaDuration > 0) {
+                fraction = this._mediaPosition / this._mediaDuration;
+            }
+            fraction = Math.min(1, Math.max(0, fraction));
+
+            if (fraction > 0) {
+                const fillWidth = Math.max(trackHeight, width * fraction);
+                cr.setSourceRGBA(0.62, 0.76, 1.0, 0.95);
+                roundedRect(cr, 0, y, fillWidth, trackHeight, trackHeight / 2);
+                cr.fill();
+            }
+
+            if (this._mediaDuration > 0) {
+                const radius = this._progressTrackHovered ? 5.2 : 3.5;
+                const knobX = Math.min(width - radius, Math.max(radius, width * fraction));
+                cr.setSourceRGBA(0.95, 0.97, 1.0, 1);
+                cr.arc(knobX, height / 2, radius, 0, Math.PI * 2);
+                cr.fill();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    _setProgressFromEvent(event) {
+        if (!this._media || !(this._mediaDuration > 0))
+            return;
+        const [stageX] = event.get_coords();
+        const [actorX] = this._progressTrack.get_transformed_position();
+        const width = this._progressTrack.width || TRACK_WIDTH;
+        const fraction = Math.min(1, Math.max(0, (stageX - actorX) / width));
+        this._seekTarget = fraction;
+        this._progressTrack.queue_repaint();
+        if (!this._seekTimerId) {
+            this._seekTimerId = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT, SEEK_THROTTLE_MS,
+                () => {
+                    this._seekTimerId = 0;
+                    if (this._destroyed || this._actorDisposed)
+                        return GLib.SOURCE_REMOVE;
+                    const target = this._seekTarget;
+                    this._seekTarget = null;
+                    if (target !== null)
+                        this._media?.seekToFraction(target);
+                    return GLib.SOURCE_REMOVE;
+                });
         }
     }
 
@@ -758,13 +872,22 @@ export class RinconBar {
             this._artistLabel.text = 'Sin reproductor';
         }
 
+        this._mediaPosition = hasPlayer ? state.positionSeconds : 0;
+        this._mediaDuration = hasPlayer ? state.durationSeconds : 0;
+        if (this._progressTrack) {
+            this._progressTrack.reactive = hasPlayer && this._mediaDuration > 0;
+            this._progressTrack.opacity = hasPlayer ? 255 : INACTIVE_OPACITY;
+            this._progressTrack.queue_repaint();
+        }
+
         this._updateArtwork(hasPlayer ? state.artUrl : '');
         this._setEqualizerPlaying(hasPlayer && state.isPlaying);
     }
 
     _updateStats(state) {
         if (this._destroyed || this._actorDisposed || !this._statsBox ||
-            !this._cpuChip?.value || !this._ramChip?.value || !this._swapChip?.value)
+            !this._cpuChip?.value || !this._ramChip?.value ||
+            !this._swapChip?.value || !this._diskChip?.value)
             return;
 
         this._cpuChip.value.text = state.cpuPercent === null
@@ -780,6 +903,10 @@ export class RinconBar {
         this._swapChip.value.text = state.swapText;
         this._swapChip.percent = state.swapPercent ?? 0;
         this._swapChip.bar.queue_repaint();
+
+        this._diskChip.value.text = state.diskText ?? '--%';
+        this._diskChip.percent = state.diskPercent ?? 0;
+        this._diskChip.bar.queue_repaint();
     }
 
     _rebuildDockerDots(activeCount) {
@@ -1127,7 +1254,12 @@ export class RinconBar {
             GLib.source_remove(this._equalizerTimerId);
             this._equalizerTimerId = 0;
         }
+        if (this._seekTimerId) {
+            GLib.source_remove(this._seekTimerId);
+            this._seekTimerId = 0;
+        }
         this._equalizer = null;
+        this._progressTrack = null;
 
         if (this._stats) {
             this._stats.destroy();
@@ -1137,6 +1269,7 @@ export class RinconBar {
         this._cpuChip = null;
         this._ramChip = null;
         this._swapChip = null;
+        this._diskChip = null;
 
         if (this._dockerPulseTimerId) {
             GLib.source_remove(this._dockerPulseTimerId);

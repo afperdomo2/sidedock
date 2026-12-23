@@ -209,10 +209,13 @@ export class WeatherMonitor {
             typeof data.latitude !== 'number' || typeof data.longitude !== 'number')
             throw new Error('No se pudo obtener la ubicación');
 
+        const city = typeof data.city === 'string' ? data.city : '';
+        const region = typeof data.region === 'string' ? data.region : '';
+        const label = region && region !== city ? `${city}, ${region}` : city;
         const location = {
             latitude: data.latitude,
             longitude: data.longitude,
-            city: typeof data.city === 'string' ? data.city : '',
+            city: label,
         };
         this._location = location;
         writeCachedLocation(location);

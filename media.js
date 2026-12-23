@@ -10,6 +10,7 @@ const DBUS_PATH = '/org/freedesktop/DBus';
 const DBUS_IFACE = 'org.freedesktop.DBus';
 
 const PLAYING = 'Playing';
+const POSITION_POLL_SECONDS = 1;
 
 /**
  * Tracks MPRIS players on the session bus asynchronously and exposes the
@@ -23,6 +24,7 @@ export class MediaController {
         this._players = new Map();
         this._activeName = null;
         this._sequence = 0;
+        this._positionCall = false;
 
         this._nameOwnerId = Gio.DBus.session.signal_subscribe(
             DBUS_NAME,
@@ -35,6 +37,13 @@ export class MediaController {
                 this._onNameOwnerChanged(params));
 
         this._listNames();
+        this._positionTimerId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT,
+            POSITION_POLL_SECONDS,
+            () => {
+                this._pollPosition();
+                return GLib.SOURCE_CONTINUE;
+            });
     }
 
     get state() {
@@ -46,6 +55,8 @@ export class MediaController {
             title: player?.title ?? '',
             artist: player?.artist ?? '',
             artUrl: player?.artUrl ?? '',
+            positionSeconds: (player?.positionUs ?? 0) / 1e6,
+            durationSeconds: (player?.lengthUs ?? 0) / 1e6,
         };
     }
 
@@ -59,6 +70,25 @@ export class MediaController {
 
     previous() {
         this._callActive('Previous');
+    }
+
+    seekToFraction(fraction) {
+        const entry = this._activeEntry();
+        if (!entry?.proxy || this._destroyed || !(entry.lengthUs > 0))
+            return;
+        const clamped = Math.min(1, Math.max(0, fraction));
+        const targetUs = Math.round(entry.lengthUs * clamped);
+        const delta = Math.round(targetUs - (entry.positionUs ?? 0));
+        entry.positionUs = targetUs;
+        this._notify();
+
+        const trackId = typeof entry.trackId === 'string' ? entry.trackId : '';
+        if (trackId.startsWith('/')) {
+            this._callActive('SetPosition',
+                new GLib.Variant('(ox)', [trackId, targetUs]));
+        } else {
+            this._callActive('Seek', new GLib.Variant('(x)', [delta]));
+        }
     }
 
     _listNames() {
@@ -118,6 +148,9 @@ export class MediaController {
             title: '',
             artist: '',
             artUrl: '',
+            trackId: '',
+            lengthUs: 0,
+            positionUs: 0,
         };
         this._players.set(busName, entry);
 
@@ -229,6 +262,8 @@ export class MediaController {
         const rawTitle = unwrap(metadata['xesam:title']);
         const rawArtist = unwrap(metadata['xesam:artist']);
         const rawArtUrl = unwrap(metadata['mpris:artUrl']);
+        const rawTrackId = unwrap(metadata['mpris:trackid']);
+        const rawLength = unwrap(metadata['mpris:length']);
 
         entry.title = typeof rawTitle === 'string' ? rawTitle : '';
         const artists = Array.isArray(rawArtist) ? rawArtist : [rawArtist];
@@ -237,6 +272,13 @@ export class MediaController {
             .filter(value => typeof value === 'string' && value.length > 0)
             .join(', ');
         entry.artUrl = typeof rawArtUrl === 'string' ? rawArtUrl : '';
+        const nextTrackId = typeof rawTrackId === 'string' ? rawTrackId : '';
+        if (entry.trackId && nextTrackId && entry.trackId !== nextTrackId)
+            entry.positionUs = 0;
+        entry.trackId = nextTrackId;
+        entry.lengthUs = Number.isFinite(Number(rawLength)) && Number(rawLength) > 0
+            ? Number(rawLength)
+            : 0;
     }
 
     _onPlayerChanged(entry) {
@@ -269,14 +311,18 @@ export class MediaController {
             this._onStateChanged?.(this.state);
     }
 
-    _callActive(method) {
-        const entry = this._activeName ? this._players.get(this._activeName) : null;
+    _activeEntry() {
+        return this._activeName ? this._players.get(this._activeName) : null;
+    }
+
+    _callActive(method, parameters = null) {
+        const entry = this._activeEntry();
         if (!entry?.proxy || this._destroyed)
             return;
 
         entry.proxy.call(
             method,
-            null,
+            parameters,
             Gio.DBusCallFlags.NONE,
             -1,
             this._cancellable,
@@ -291,12 +337,58 @@ export class MediaController {
             });
     }
 
+    _pollPosition() {
+        if (this._destroyed || this._positionCall)
+            return;
+        const entry = this._activeEntry();
+        if (!entry?.proxy)
+            return;
+
+        this._positionCall = true;
+        Gio.DBus.session.call(
+            entry.busName,
+            MPRIS_PATH,
+            'org.freedesktop.DBus.Properties',
+            'Get',
+            new GLib.Variant('(ss)', [MPRIS_PLAYER_IFACE, 'Position']),
+            new GLib.VariantType('(v)'),
+            Gio.DBusCallFlags.NONE,
+            -1,
+            this._cancellable,
+            (connection, res) => {
+                this._positionCall = false;
+                if (this._destroyed || this._activeEntry() !== entry)
+                    return;
+                try {
+                    const reply = connection.call_finish(res);
+                    const [variant] = reply.deepUnpack();
+                    let value = variant;
+                    if (value && typeof value.recursiveUnpack === 'function')
+                        value = value.recursiveUnpack();
+                    else if (value && typeof value.unpack === 'function')
+                        value = value.unpack();
+                    const position = Number(value);
+                    if (Number.isFinite(position) && position >= 0) {
+                        entry.positionUs = position;
+                        this._notify();
+                    }
+                } catch (e) {
+                    if (!this._destroyed && !this._cancellable.is_cancelled())
+                        console.warn(`[rincon] MPRIS Position failed: ${e.message}`);
+                }
+            });
+    }
+
     destroy() {
         if (this._destroyed)
             return;
 
         this._destroyed = true;
         this._cancellable.cancel();
+        if (this._positionTimerId) {
+            GLib.source_remove(this._positionTimerId);
+            this._positionTimerId = 0;
+        }
 
         if (this._nameOwnerId) {
             Gio.DBus.session.signal_unsubscribe(this._nameOwnerId);

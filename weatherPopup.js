@@ -329,8 +329,6 @@ export class WeatherPopup {
         const parts = [result.name];
         if (result.admin1 && result.admin1 !== result.name)
             parts.push(result.admin1);
-        if (result.country)
-            parts.push(result.country);
         const label = parts.filter(Boolean).join(', ');
 
         this._settings.set_string('weather-place', label);

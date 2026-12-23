@@ -17,12 +17,17 @@ export class StatsMonitor {
         this._timerId = 0;
         this._statFile = Gio.File.new_for_path('/proc/stat');
         this._meminfoFile = Gio.File.new_for_path('/proc/meminfo');
+        this._diskFile = Gio.File.new_for_path('/');
+        this._diskQuery = false;
         this._prevCpu = null;
         this._cpuPercent = null;
         this._memoryText = '--';
         this._memoryPercent = 0;
         this._swapText = '--';
         this._swapPercent = 0;
+        this._diskText = '--';
+        this._diskPercent = 0;
+        this._diskDetail = '';
 
         this._tick();
         this._timerId = GLib.timeout_add_seconds(
@@ -41,6 +46,9 @@ export class StatsMonitor {
             memoryPercent: this._memoryPercent,
             swapText: this._swapText,
             swapPercent: this._swapPercent,
+            diskText: this._diskText,
+            diskPercent: this._diskPercent,
+            diskDetail: this._diskDetail,
         };
     }
 
@@ -50,6 +58,38 @@ export class StatsMonitor {
 
         this._readText(this._statFile, text => this._onStat(text));
         this._readText(this._meminfoFile, text => this._onMeminfo(text));
+        this._readDiskInfo();
+    }
+
+    _readDiskInfo() {
+        if (this._destroyed || this._diskQuery)
+            return;
+        this._diskQuery = true;
+        this._diskFile.query_filesystem_info_async(
+            'filesystem::size,filesystem::free,filesystem::used',
+            GLib.PRIORITY_DEFAULT,
+            this._cancellable,
+            (source, res) => {
+                this._diskQuery = false;
+                if (this._destroyed)
+                    return;
+                try {
+                    const info = source.query_filesystem_info_finish(res);
+                    const total = info.get_attribute_uint64('filesystem::size');
+                    const free = info.get_attribute_uint64('filesystem::free');
+                    const usedAttr = info.get_attribute_uint64('filesystem::used');
+                    if (total <= 0)
+                        return;
+                    const used = usedAttr > 0 ? Math.min(total, usedAttr) : Math.max(0, total - free);
+                    this._diskPercent = (used / total) * 100;
+                    this._diskText = `${Math.round(this._diskPercent)}%`;
+                    this._diskDetail = `${formatMemory(used)} de ${formatMemory(total)}`;
+                    this._notify();
+                } catch (e) {
+                    if (!this._destroyed && !this._cancellable.is_cancelled())
+                        console.warn(`[rincon] Failed to read disk usage: ${e.message}`);
+                }
+            });
     }
 
     _readText(file, callback) {
@@ -162,6 +202,7 @@ export class StatsMonitor {
         this._prevCpu = null;
         this._statFile = null;
         this._meminfoFile = null;
+        this._diskFile = null;
     }
 }
 

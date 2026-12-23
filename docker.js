@@ -386,9 +386,12 @@ export class DockerMonitor {
                 const status = item.Status ?? '';
                 const state = item.State ?? 'unknown';
                 const translated = translateContainerStatus(status, state);
+                const labels = item.Labels ?? {};
                 return {
                     id: item.Id,
                     name: rawName.replace(/^\//, ''),
+                    composeProject: labels['com.docker.compose.project'] ?? '',
+                    composeService: labels['com.docker.compose.service'] ?? '',
                     image: item.Image ?? '',
                     state,
                     status,

@@ -3,7 +3,7 @@
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra desde
 el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla el
 reproductor activo (carátula, controles, ecualizador y volumen del sistema),
-muestra CPU, RAM y SWAP con iconos y mini-barras, vigila Docker (contenedores
+muestra CPU, RAM, SWAP y disco con iconos y mini-barras, vigila Docker (contenedores
 activos, RAM y disco) con un panel para iniciar, detener y reiniciar contenedores
 y muestra el estado del clima local con ubicación seleccionable.
 
@@ -111,7 +111,7 @@ solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
-Cada fase está etiquetada en Git (`fase-1` … `fase-7`). Para probar una
+Cada fase está etiquetada en Git (`fase-1` … `fase-8`). Para probar una
 fase concreta:
 
 ```bash
@@ -146,6 +146,11 @@ make dev
   **Todos**, muestra estados en español y resalta los detenidos en rojo. El
   bloque del clima usa iconos a color y, al hacer clic, permite buscar y elegir
   un municipio o volver a la ubicación automática por IP.
+- **F8**: el icono de Docker es más compacto; el panel agrupa por proyecto de
+  Compose (con interruptor `Agrupar`) y el bloque de estadísticas añade el uso
+  del disco. En el reproductor aparecen barra de progreso con búsqueda, título
+  más corto y ecualizador lateral; el clima muestra municipio y departamento en
+  menos ancho y los puntos de las barras crecen al pasar el cursor.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
@@ -157,19 +162,23 @@ Docker y el clima.
 
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento).
 - **Reproductor**: muestra la carátula, el título y el artista del reproductor
-  activo por MPRIS (Chrome, VLC, Spotify, etc.) y los botones `⏮`, `⏯`, `⏭` y el
-  volumen debajo de los datos de la pista, junto a un ecualizador de píxeles con
-  degradado y un punto flotante que se anima mientras suena. Si no hay
-  reproductor, los controles quedan atenuados y desactivados, la carátula muestra
-  un icono musical y el ecualizador queda quieto.
+  activo por MPRIS (Chrome, VLC, Spotify, etc.), una barra de progreso con
+  duración (clic o arrastre para adelantar/atrasar), los botones `⏮`, `⏯`, `⏭`
+  y el volumen debajo de la pista, con el ecualizador de píxeles a un lado
+  ocupando la altura del bloque. Si no hay reproductor, los controles y la barra
+  quedan atenuados y desactivados, la carátula muestra un icono musical y el
+  ecualizador queda quieto.
 - **Volumen del sistema**: icono de altavoz (clic para silenciar/activar) y barra
-  arrastrable; la rueda del ratón sobre el bloque sube o baja el volumen en
-  pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
-- **CPU, RAM y SWAP**: cada valor lleva un icono y una mini-barra de progreso.
-  Se actualizan cada 2 segundos leyendo `/proc/stat` y `/proc/meminfo` de forma
-  asíncrona. La CPU es el porcentaje de uso desde la lectura anterior, la RAM es
-  la memoria usada (`MemTotal - MemAvailable`) y la SWAP es la swap usada
-  (`SwapTotal - SwapFree`).
+  arrastrable; los puntos de las barras de volumen y progreso crecen al pasar el
+  cursor para mejorar la precisión. La rueda del ratón sobre el bloque sube o
+  baja el volumen en pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
+- **CPU, RAM, SWAP y disco**: cada valor lleva un icono y una mini-barra de
+  progreso. Se actualizan cada 2 segundos leyendo `/proc/stat`, `/proc/meminfo` y
+  el uso del sistema de archivos raíz de forma asíncrona. La CPU es el porcentaje
+  de uso desde la lectura anterior, la RAM es la memoria usada
+  (`MemTotal - MemAvailable`), la SWAP es la swap usada
+  (`SwapTotal - SwapFree`) y el disco muestra el porcentaje ocupado del sistema
+  de archivos raíz.
 - **Docker**: muestra el logotipo nuevo, el texto `Docker`, indicadores
   luminosos con el número de contenedores encendidos (`activos`, hasta 8 luces
   y `+N`), y debajo la RAM usada y el espacio total en disco. Al hacer clic se
@@ -180,13 +189,14 @@ Docker y el clima.
   **Detener**, **Iniciar** o **Reiniciar**. Habla con la API de Docker por el
   socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando
   `docker`; si Docker no está disponible muestra `Sin conexión` sin errores.
-- **Clima**: muestra icono a color, temperatura, condición abreviada y ciudad.
-  Obtiene la ubicación aproximada por IP (cacheada 12 h en
+- **Clima**: muestra icono a color, temperatura, condición abreviada y
+  municipio/departamento en un ancho reducido (el texto se recorta si es más
+  largo). Obtiene la ubicación aproximada por IP (cacheada 12 h en
   `~/.cache/rincon/weather-location.json`) o usa la ubicación elegida a mano, y
   consulta Open-Meteo cada 10 minutos mediante Soup, sin API key ni dependencias
   externas. Al hacer clic se abre un buscador de municipios (geocodificación de
-  Open-Meteo) que guarda la selección en GSettings y permite volver a la
-  ubicación automática por IP. Si no hay red conserva la última lectura y, si
+  Open-Meteo) que guarda la selección (municipio y departamento) en GSettings y
+  permite volver a la ubicación automática por IP. Si no hay red conserva la última lectura y, si
   aún no tiene datos, muestra `--°` y `Clima --`.
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
@@ -220,6 +230,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 - **F7**: logo nuevo de Docker, indicadores de contenedores activos, panel
   Docker con filtro Activos/Todos y estados en español, clima con ubicación
   seleccionable e iconos a color.
+- **F8**: disco en las estadísticas, progreso/búsqueda en el reproductor,
+  ecualizador lateral, puntos ampliados al pasar el cursor, Docker agrupado por
+  proyecto Compose y clima más compacto.
 
 ## Estructura
 
@@ -234,7 +247,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
 | `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
 | `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
-| `icons/` | Iconos SVG propios (CPU, RAM, SWAP, Docker nuevo y clima a color). |
+| `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker nuevo y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra y de los paneles de Docker y clima. |

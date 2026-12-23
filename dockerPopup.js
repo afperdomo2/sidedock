@@ -10,6 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {formatBytes} from './docker.js';
 
 const ROW_HEIGHT = 56;
+const GROUP_HEIGHT = 24;
 const MAX_LIST_HEIGHT = 302;
 const INFO_WIDTH = 230;
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
@@ -49,6 +50,7 @@ export class DockerPopup {
         this._onOpen = onOpen;
         this._destroyed = false;
         this._showAll = false;
+        this._grouped = true;
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
         this._menu.box.add_style_class_name('rincon-docker-menu');
@@ -118,7 +120,7 @@ export class DockerPopup {
             style_class: 'rincon-docker-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        titleRow.add_child(localIcon('docker-symbolic.svg', 22, 'rincon-docker-popup-logo'));
+        titleRow.add_child(localIcon('docker-symbolic.svg', 19, 'rincon-docker-popup-logo'));
         titleRow.add_child(new St.Label({
             text: 'Docker',
             style_class: 'rincon-docker-title',
@@ -169,6 +171,9 @@ export class DockerPopup {
             style_class: 'rincon-docker-rows',
         });
 
+        let rowCount = 0;
+        let groupCount = 0;
+
         if (!containers.length) {
             rowsBox.add_child(new St.Label({
                 text: this._showAll
@@ -177,13 +182,50 @@ export class DockerPopup {
                 style_class: 'rincon-docker-empty',
                 width: 356,
             }));
+            rowCount = 1;
+        } else if (this._grouped) {
+            const groups = new Map();
+            for (const container of containers) {
+                const key = container.composeProject || '';
+                if (!groups.has(key))
+                    groups.set(key, []);
+                groups.get(key).push(container);
+            }
+            const projectKeys = [...groups.keys()]
+                .filter(key => key)
+                .sort((a, b) => a.localeCompare(b));
+            const loose = groups.get('') ?? [];
+
+            const addGroup = (title, items) => {
+                rowsBox.add_child(this._makeGroupHeader(title, items.length));
+                groupCount++;
+                for (const container of items) {
+                    rowsBox.add_child(this._makeRow(container));
+                    rowCount++;
+                }
+            };
+
+            for (const key of projectKeys)
+                addGroup(key, groups.get(key));
+            if (loose.length) {
+                if (projectKeys.length)
+                    addGroup('Sin proyecto', loose);
+                else {
+                    for (const container of loose) {
+                        rowsBox.add_child(this._makeRow(container));
+                        rowCount++;
+                    }
+                }
+            }
         } else {
-            for (const container of containers)
+            for (const container of containers) {
                 rowsBox.add_child(this._makeRow(container));
+                rowCount++;
+            }
         }
 
-        const rowCount = Math.max(1, containers.length);
-        const scrollHeight = Math.min(rowCount * ROW_HEIGHT + 6, MAX_LIST_HEIGHT);
+        const contentHeight = rowCount * ROW_HEIGHT + groupCount * GROUP_HEIGHT + 6;
+        const scrollHeight = Math.min(contentHeight, MAX_LIST_HEIGHT);
         const scroll = new St.ScrollView({
             style_class: 'rincon-docker-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
@@ -228,11 +270,6 @@ export class DockerPopup {
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        filters.add_child(new St.Label({
-            text: 'Mostrar',
-            style_class: 'rincon-docker-filter-label',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
         filters.add_child(this._makeFilterButton(
             `Activos (${state.activeCount})`, !this._showAll,
             () => this._setShowAll(false)));
@@ -240,6 +277,9 @@ export class DockerPopup {
         filters.add_child(this._makeFilterButton(
             `Todos (${total})`, this._showAll,
             () => this._setShowAll(true)));
+        filters.add_child(this._makeFilterButton(
+            'Agrupar', this._grouped,
+            () => this._setGrouped(!this._grouped)));
         controls.add_child(filters);
 
         const refresh = new St.Button({
@@ -274,6 +314,33 @@ export class DockerPopup {
             return;
         this._showAll = showAll;
         this._render(this._monitor.state);
+    }
+
+    _setGrouped(grouped) {
+        if (this._grouped === grouped)
+            return;
+        this._grouped = grouped;
+        this._render(this._monitor.state);
+    }
+
+    _makeGroupHeader(title, count) {
+        const header = new St.BoxLayout({
+            style_class: 'rincon-docker-group',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const name = new St.Label({
+            text: title,
+            style_class: 'rincon-docker-group-name',
+            x_expand: true,
+        });
+        ellipsize(name);
+        header.add_child(name);
+        header.add_child(new St.Label({
+            text: String(count),
+            style_class: 'rincon-docker-group-count',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        return header;
     }
 
     _makeRow(container) {
