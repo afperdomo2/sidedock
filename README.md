@@ -111,7 +111,7 @@ solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
-Cada fase está etiquetada en Git (`fase-1` … `fase-8`). Para probar una
+Cada fase está etiquetada en Git (`fase-1` … `fase-9`). Para probar una
 fase concreta:
 
 ```bash
@@ -151,6 +151,11 @@ make dev
   del disco. En el reproductor aparecen barra de progreso con búsqueda, título
   más corto y ecualizador lateral; el clima muestra municipio y departamento en
   menos ancho y los puntos de las barras crecen al pasar el cursor.
+- **F9**: el reproductor muestra solo el título, los botones anterior/siguiente
+  usan iconos propios de un triángulo con barra y el ecualizador ocupa toda la
+  altura. Las estadísticas se dividen en dos tarjetas (CPU+Disco y RAM+SWAP) con
+  icono de disco duro, tooltip detallado al pasar el cursor y panel de consumos
+  al hacer clic.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
@@ -161,24 +166,29 @@ reproductor y el volumen del sistema; a la derecha las estadísticas apiladas,
 Docker y el clima.
 
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento).
-- **Reproductor**: muestra la carátula, el título y el artista del reproductor
-  activo por MPRIS (Chrome, VLC, Spotify, etc.), una barra de progreso con
-  duración (clic o arrastre para adelantar/atrasar), los botones `⏮`, `⏯`, `⏭`
-  y el volumen debajo de la pista, con el ecualizador de píxeles a un lado
-  ocupando la altura del bloque. Si no hay reproductor, los controles y la barra
-  quedan atenuados y desactivados, la carátula muestra un icono musical y el
-  ecualizador queda quieto.
+- **Reproductor**: muestra la carátula y el título del reproductor activo por
+  MPRIS (Chrome, VLC, Spotify, etc.), una barra de progreso con duración (clic o
+  arrastre para adelantar/atrasar), los botones de anterior/siguiente con
+  triángulo y barra (`|◀`, `▶|`), reproducir/pausar y el volumen debajo de la
+  pista, con el ecualizador de píxeles a un lado ocupando toda la altura del
+  bloque. Si no hay reproductor, los controles y la barra quedan atenuados y
+  desactivados, la carátula muestra un icono musical y el ecualizador queda
+  quieto.
 - **Volumen del sistema**: icono de altavoz (clic para silenciar/activar) y barra
   arrastrable; los puntos de las barras de volumen y progreso crecen al pasar el
   cursor para mejorar la precisión. La rueda del ratón sobre el bloque sube o
   baja el volumen en pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
-- **CPU, RAM, SWAP y disco**: cada valor lleva un icono y una mini-barra de
-  progreso. Se actualizan cada 2 segundos leyendo `/proc/stat`, `/proc/meminfo` y
-  el uso del sistema de archivos raíz de forma asíncrona. La CPU es el porcentaje
-  de uso desde la lectura anterior, la RAM es la memoria usada
+- **CPU, RAM, SWAP y disco**: se agrupan en dos tarjetas, una con CPU y disco y
+  otra con RAM y SWAP, cada valor con icono y mini-barra de progreso. Se
+  actualizan cada 2 segundos leyendo `/proc/stat`, `/proc/meminfo` y el uso del
+  sistema de archivos raíz de forma asíncrona. La CPU es el porcentaje de uso
+  desde la lectura anterior, la RAM es la memoria usada
   (`MemTotal - MemAvailable`), la SWAP es la swap usada
-  (`SwapTotal - SwapFree`) y el disco muestra el porcentaje ocupado del sistema
-  de archivos raíz.
+  (`SwapTotal - SwapFree`) y el disco (con icono de disco duro) muestra el
+  porcentaje ocupado del sistema de archivos raíz. Al pasar el cursor sobre un
+  indicador aparece un tooltip con el detalle exacto (usado, total, porcentaje y
+  libre o núcleos); al hacer clic se abre el panel **Consumos del sistema** con
+  tarjetas detalladas y barras grandes.
 - **Docker**: muestra el logotipo nuevo, el texto `Docker`, indicadores
   luminosos con el número de contenedores encendidos (`activos`, hasta 8 luces
   y `+N`), y debajo la RAM usada y el espacio total en disco. Al hacer clic se
@@ -233,6 +243,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 - **F8**: disco en las estadísticas, progreso/búsqueda en el reproductor,
   ecualizador lateral, puntos ampliados al pasar el cursor, Docker agrupado por
   proyecto Compose y clima más compacto.
+- **F9**: reproductor solo con título e iconos propios de anterior/siguiente,
+  ecualizador a toda altura, estadísticas en dos tarjetas 2×2 con icono de disco
+  duro, tooltips detallados y panel de consumos al hacer clic.
 
 ## Estructura
 
@@ -242,7 +255,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `bar.js` | Actor de la barra, filas, arrastre, límites y GSettings. |
 | `media.js` | Cliente MPRIS por D-Bus: reproductores, metadatos y controles. |
 | `volume.js` | Volumen del sistema mediante Gvc. |
-| `stats.js` | Lectura asíncrona de `/proc/stat` y `/proc/meminfo`. |
+| `stats.js` | Lectura asíncrona de CPU, memoria, swap y disco. |
+| `statsPopup.js` | Panel de consumos detallados al hacer clic en las estadísticas. |
 | `docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
 | `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
 | `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
@@ -251,5 +265,5 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker nuevo y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
-| `stylesheet.css` | Estilos de la barra y de los paneles de Docker y clima. |
+| `stylesheet.css` | Estilos de la barra y de los paneles de Docker, clima y consumos. |
 | `install.sh` | Instalación local para pruebas. |

@@ -9,7 +9,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {DockerMonitor, formatBytes} from './docker.js';
 import {DockerPopup} from './dockerPopup.js';
 import {MediaController} from './media.js';
-import {StatsMonitor} from './stats.js';
+import {StatsMonitor, formatMemory} from './stats.js';
+import {StatsPopup} from './statsPopup.js';
 import {VolumeController, VOLUME_STEP} from './volume.js';
 import {WeatherMonitor} from './weather.js';
 import {WeatherPopup} from './weatherPopup.js';
@@ -20,7 +21,6 @@ const HANDLE_DOTS = '\u283f';
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
 const EQUALIZER_COLS = 8;
-const EQUALIZER_ROWS = 12;
 const EQUALIZER_PIXEL = 2;
 const EQUALIZER_GAP = 1;
 const EQUALIZER_INTERVAL_MS = 110;
@@ -87,6 +87,9 @@ export class RinconBar {
         this._seekTimerId = 0;
         this._volumeTrackHovered = false;
         this._progressTrackHovered = false;
+        this._statsState = null;
+        this._statHoverKey = null;
+        this._statHoverActor = null;
 
         this._volume = 0;
         this._volumeMuted = false;
@@ -157,19 +160,11 @@ export class RinconBar {
         this._titleLabel = new St.Label({
             text: 'Sin reproducción',
             style_class: 'rincon-track-title',
-            x_expand: true,
+            width: TRACK_WIDTH,
         });
-        this._artistLabel = new St.Label({
-            text: 'Sin reproductor',
-            style_class: 'rincon-track-artist',
-            x_expand: true,
-        });
-        for (const label of [this._titleLabel, this._artistLabel]) {
-            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            label.clutter_text.line_wrap = false;
-        }
+        this._titleLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._titleLabel.clutter_text.line_wrap = false;
         this._trackBox.add_child(this._titleLabel);
-        this._trackBox.add_child(this._artistLabel);
         this._mediaMain.add_child(this._trackBox);
 
         this._progressTrack = new St.DrawingArea({
@@ -212,11 +207,14 @@ export class RinconBar {
             style_class: 'rincon-equalizer',
             width: EQUALIZER_COLS * EQUALIZER_PIXEL +
                 (EQUALIZER_COLS - 1) * EQUALIZER_GAP,
-            height: EQUALIZER_ROWS * EQUALIZER_PIXEL +
-                (EQUALIZER_ROWS - 1) * EQUALIZER_GAP,
-            y_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.FILL,
             opacity: INACTIVE_OPACITY,
         });
+        this._equalizer.add_constraint(new Clutter.BindConstraint({
+            source: this._mediaMain,
+            coordinate: Clutter.BindCoordinate.HEIGHT,
+            offset: 0,
+        }));
         this._equalizer.connect('repaint', area => this._drawEqualizer(area));
         this._mediaSection.add_child(this._equalizer);
 
@@ -225,12 +223,12 @@ export class RinconBar {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._prevButton = this._makeMediaButton(
-            'media-skip-backward-symbolic', 'Anterior', () => this._media?.previous());
+            'previous-symbolic.svg', 'Anterior', () => this._media?.previous(), true);
         this._playPauseButton = this._makeMediaButton(
             'media-playback-start-symbolic', 'Reproducir o pausar',
             () => this._media?.playPause());
         this._nextButton = this._makeMediaButton(
-            'media-skip-forward-symbolic', 'Siguiente', () => this._media?.next());
+            'next-symbolic.svg', 'Siguiente', () => this._media?.next(), true);
         this._mediaBox.add_child(this._prevButton);
         this._mediaBox.add_child(this._playPauseButton);
         this._mediaBox.add_child(this._nextButton);
@@ -304,19 +302,49 @@ export class RinconBar {
         }));
 
         this._statsBox = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-stats',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._cpuChip = this._makeStatChip('cpu-symbolic.svg', '--%', [0.49, 0.76, 1.0]);
-        this._ramChip = this._makeStatChip('memory-symbolic.svg', '--', [0.56, 0.87, 0.62]);
-        this._swapChip = this._makeStatChip('swap-symbolic.svg', '--', [0.98, 0.75, 0.45]);
-        this._diskChip = this._makeStatChip('disk-symbolic.svg', '--%', [0.78, 0.65, 1.0]);
-        this._statsBox.add_child(this._cpuChip.box);
-        this._statsBox.add_child(this._ramChip.box);
-        this._statsBox.add_child(this._swapChip.box);
-        this._statsBox.add_child(this._diskChip.box);
-        this.actor.add_child(this._statsBox);
+        const leftCard = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-stats-card',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const rightCard = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-stats-card',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._cpuChip = this._makeStatChip(
+            'cpu-symbolic.svg', '--%', [0.49, 0.76, 1.0], 'cpu');
+        this._ramChip = this._makeStatChip(
+            'memory-symbolic.svg', '--', [0.56, 0.87, 0.62], 'ram');
+        this._swapChip = this._makeStatChip(
+            'swap-symbolic.svg', '--', [0.98, 0.75, 0.45], 'swap');
+        this._diskChip = this._makeStatChip(
+            'disk-symbolic.svg', '--%', [0.78, 0.65, 1.0], 'disk');
+        leftCard.add_child(this._cpuChip.box);
+        leftCard.add_child(this._diskChip.box);
+        rightCard.add_child(this._ramChip.box);
+        rightCard.add_child(this._swapChip.box);
+        this._statsBox.add_child(leftCard);
+        this._statsBox.add_child(rightCard);
+        this._statsButton = new St.Button({
+            style_class: 'rincon-stats-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Consumos del sistema',
+            child: this._statsBox,
+        });
+        this.actor.add_child(this._statsButton);
+
+        this._statsTooltip = new St.Label({
+            style_class: 'rincon-stats-tooltip',
+            reactive: false,
+            visible: false,
+        });
+        Main.uiGroup.add_child(this._statsTooltip);
 
         this.actor.add_child(new St.Label({
             text: '\u2502',
@@ -464,6 +492,11 @@ export class RinconBar {
         this._updateMediaState(this._media.state);
 
         this._stats = new StatsMonitor(state => this._updateStats(state));
+        this._statsPopup = new StatsPopup(this._statsButton, this._stats);
+        this._statsButton.connect('clicked', () => {
+            this._hideStatTooltip();
+            this._statsPopup?.toggle();
+        });
         this._updateStats(this._stats.state);
 
         this._dockerMonitor = new DockerMonitor(state => this._updateDockerState(state));
@@ -487,38 +520,47 @@ export class RinconBar {
         this._signals.push([object, object.connect(signal, callback)]);
     }
 
-    _makeMediaButton(iconName, accessibleName, callback) {
+    _makeMediaButton(iconName, accessibleName, callback, local = false) {
+        const icon = local
+            ? new St.Icon({
+                gicon: new Gio.FileIcon({file: localIconFile(iconName)}),
+                style_class: 'rincon-media-icon',
+                icon_size: 15,
+            })
+            : new St.Icon({
+                icon_name: iconName,
+                style_class: 'rincon-media-icon',
+                icon_size: 15,
+            });
         const button = new St.Button({
             style_class: 'rincon-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: accessibleName,
-            child: new St.Icon({
-                icon_name: iconName,
-                style_class: 'rincon-media-icon',
-                icon_size: 15,
-            }),
+            child: icon,
         });
         button.connect('clicked', () => callback());
         return button;
     }
 
-    _makeStatChip(iconFile, initialText, color) {
+    _makeStatChip(iconFile, initialText, color, key) {
         const box = new St.BoxLayout({
             style_class: 'rincon-stat-chip',
+            reactive: true,
+            track_hover: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
         const icon = localIcon(iconFile, 12, 'rincon-stat-icon');
         const value = new St.Label({
             text: initialText,
             style_class: 'rincon-stat',
-            width: 42,
+            width: 44,
             y_align: Clutter.ActorAlign.CENTER,
         });
         const bar = new St.DrawingArea({
             style_class: 'rincon-stat-bar',
-            width: 40,
+            width: 32,
             height: 4,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -528,12 +570,98 @@ export class RinconBar {
             bar,
             percent: 0,
             color,
+            key,
         };
         bar.connect('repaint', area => this._drawProgressBar(area, chip));
+        this._connect(box, 'notify::hover', () => {
+            if (box.hover)
+                this._showStatTooltip(key, box);
+            else if (this._statHoverKey === key)
+                this._hideStatTooltip();
+        });
         box.add_child(icon);
         box.add_child(value);
         box.add_child(bar);
         return chip;
+    }
+
+    _statTooltipText(key) {
+        const state = this._statsState;
+        if (!state)
+            return '';
+        const percent = value => `${Math.round(value ?? 0)}%`;
+        switch (key) {
+        case 'cpu': {
+            const cores = state.cpuCores ?? 0;
+            const coreText = cores > 0
+                ? ` · ${cores} ${cores === 1 ? 'núcleo' : 'núcleos'}`
+                : '';
+            return state.cpuPercent === null
+                ? 'CPU: --'
+                : `CPU ${percent(state.cpuPercent)}${coreText}`;
+        }
+        case 'ram':
+            if (!(state.memoryTotal > 0))
+                return 'RAM: --';
+            return `RAM ${formatMemory(state.memoryUsed)} de ` +
+                `${formatMemory(state.memoryTotal)} (${percent(state.memoryPercent)})` +
+                ` · ${formatMemory(state.memoryFree)} libres`;
+        case 'swap':
+            if (!(state.swapTotal > 0))
+                return 'SWAP no configurada';
+            return `SWAP ${formatMemory(state.swapUsed)} de ` +
+                `${formatMemory(state.swapTotal)} (${percent(state.swapPercent)})` +
+                ` · ${formatMemory(state.swapFree)} libres`;
+        case 'disk':
+            if (!(state.diskTotal > 0))
+                return 'Disco: --';
+            return `Disco ${formatMemory(state.diskUsed)} de ` +
+                `${formatMemory(state.diskTotal)} (${percent(state.diskPercent)})` +
+                ` · ${formatMemory(state.diskFree)} libres`;
+        default:
+            return '';
+        }
+    }
+
+    _showStatTooltip(key, actor) {
+        if (this._destroyed || this._actorDisposed || !this._statsTooltip)
+            return;
+        this._statHoverKey = key;
+        this._statHoverActor = actor;
+        const text = this._statTooltipText(key);
+        if (!text) {
+            this._hideStatTooltip();
+            return;
+        }
+        this._statsTooltip.text = text;
+        this._statsTooltip.visible = true;
+        const [, natWidth] = this._statsTooltip.get_preferred_width(-1);
+        const [, natHeight] = this._statsTooltip.get_preferred_height(natWidth);
+        this._statsTooltip.set_size(natWidth, natHeight);
+
+        const [actorX, actorY] = actor.get_transformed_position();
+        const actorWidth = actor.width || natWidth;
+        const actorHeight = actor.height || 0;
+        const monitor = Main.layoutManager.findMonitorForActor?.(actor) ??
+            Main.layoutManager.primaryMonitor;
+        let x = actorX + (actorWidth - natWidth) / 2;
+        let y = actorY - natHeight - 8;
+        if (monitor) {
+            x = Math.max(monitor.x + 8,
+                Math.min(x, monitor.x + monitor.width - natWidth - 8));
+            if (y < monitor.y + 8)
+                y = actorY + actorHeight + 8;
+        }
+        this._statsTooltip.set_position(Math.round(x), Math.round(y));
+    }
+
+    _hideStatTooltip(key = null) {
+        if (key && this._statHoverKey !== key)
+            return;
+        this._statHoverKey = null;
+        this._statHoverActor = null;
+        if (this._statsTooltip)
+            this._statsTooltip.visible = false;
     }
 
     _drawProgressBar(area, chip) {
@@ -566,8 +694,10 @@ export class RinconBar {
         try {
             const pixel = EQUALIZER_PIXEL;
             const gap = EQUALIZER_GAP;
+            const rows = Math.max(1,
+                Math.floor((surfaceHeight + gap) / (pixel + gap)));
             const totalWidth = EQUALIZER_COLS * pixel + (EQUALIZER_COLS - 1) * gap;
-            const totalHeight = EQUALIZER_ROWS * pixel + (EQUALIZER_ROWS - 1) * gap;
+            const totalHeight = rows * pixel + (rows - 1) * gap;
             const originX = Math.floor((surfaceWidth - totalWidth) / 2);
             const originY = Math.floor((surfaceHeight - totalHeight) / 2);
             const playing = this._equalizerPlaying;
@@ -578,21 +708,21 @@ export class RinconBar {
                     const wave = Math.sin(this._equalizerPhase + col * 0.95);
                     const flutter = Math.sin(this._equalizerPhase * 0.43 + col * 1.7) * 0.35;
                     level = Math.round(
-                        EQUALIZER_ROWS * (0.32 + 0.68 * Math.abs(wave + flutter * 0.5)));
+                        rows * (0.32 + 0.68 * Math.abs(wave + flutter * 0.5)));
                 } else {
                     level = 1;
                 }
-                level = Math.max(1, Math.min(EQUALIZER_ROWS, level));
+                level = Math.max(1, Math.min(rows, level));
 
                 for (let row = 0; row < level; row++) {
-                    const t = EQUALIZER_ROWS > 1 ? row / (EQUALIZER_ROWS - 1) : 0;
+                    const t = rows > 1 ? row / (rows - 1) : 0;
                     const r = 0.25 + (1.0 - 0.25) * t;
                     const g = 0.85 + (0.42 - 0.85) * t;
                     const b = 1.0 + (0.86 - 1.0) * t;
                     cr.setSourceRGBA(r, g, b, playing ? 0.95 : 0.5);
                     cr.rectangle(
                         originX + col * (pixel + gap),
-                        originY + (EQUALIZER_ROWS - 1 - row) * (pixel + gap),
+                        originY + (rows - 1 - row) * (pixel + gap),
                         pixel, pixel);
                     cr.fill();
                 }
@@ -600,11 +730,11 @@ export class RinconBar {
                 if (playing) {
                     const bob = Math.sin(this._equalizerPhase * 1.4 + col * 0.9) > 0 ? 1 : 0;
                     const floatRow = level + bob;
-                    if (floatRow < EQUALIZER_ROWS) {
+                    if (floatRow < rows) {
                         cr.setSourceRGBA(1.0, 0.62, 0.92, 0.72);
                         cr.rectangle(
                             originX + col * (pixel + gap),
-                            originY + (EQUALIZER_ROWS - 1 - floatRow) * (pixel + gap),
+                            originY + (rows - 1 - floatRow) * (pixel + gap),
                             pixel, pixel);
                         cr.fill();
                     }
@@ -847,7 +977,7 @@ export class RinconBar {
 
     _updateMediaState(state) {
         if (this._destroyed || this._actorDisposed || !this._mediaBox ||
-            !this._playPauseButton?.child || !this._titleLabel || !this._artistLabel)
+            !this._playPauseButton?.child || !this._titleLabel)
             return;
 
         const hasPlayer = state.hasPlayer;
@@ -864,13 +994,9 @@ export class RinconBar {
             ? 'media-playback-pause-symbolic'
             : 'media-playback-start-symbolic';
 
-        if (hasPlayer) {
-            this._titleLabel.text = state.title || 'Sin título';
-            this._artistLabel.text = state.artist || state.playerName || '';
-        } else {
-            this._titleLabel.text = 'Sin reproducción';
-            this._artistLabel.text = 'Sin reproductor';
-        }
+        this._titleLabel.text = hasPlayer
+            ? (state.title || 'Sin título')
+            : 'Sin reproducción';
 
         this._mediaPosition = hasPlayer ? state.positionSeconds : 0;
         this._mediaDuration = hasPlayer ? state.durationSeconds : 0;
@@ -890,6 +1016,8 @@ export class RinconBar {
             !this._swapChip?.value || !this._diskChip?.value)
             return;
 
+        this._statsState = state;
+
         this._cpuChip.value.text = state.cpuPercent === null
             ? '--%'
             : `${Math.round(state.cpuPercent)}%`;
@@ -907,6 +1035,16 @@ export class RinconBar {
         this._diskChip.value.text = state.diskText ?? '--%';
         this._diskChip.percent = state.diskPercent ?? 0;
         this._diskChip.bar.queue_repaint();
+
+        if (this._statsTooltip?.visible && this._statHoverKey &&
+            this._statHoverActor)
+            this._showStatTooltip(this._statHoverKey, this._statHoverActor);
+        if (this._statsButton) {
+            this._statsButton.accessible_name =
+                `${this._statTooltipText('cpu')}. ${this._statTooltipText('ram')}. ` +
+                `${this._statTooltipText('swap')}. ${this._statTooltipText('disk')}`;
+        }
+        this._statsPopup?.setState(state);
     }
 
     _rebuildDockerDots(activeCount) {
@@ -1238,7 +1376,6 @@ export class RinconBar {
         this._nextButton = null;
         this._trackBox = null;
         this._titleLabel = null;
-        this._artistLabel = null;
         this._coverIcon = null;
         this._mediaSection = null;
         this._mediaMain = null;
@@ -1261,11 +1398,23 @@ export class RinconBar {
         this._equalizer = null;
         this._progressTrack = null;
 
+        if (this._statsPopup) {
+            this._statsPopup.destroy();
+            this._statsPopup = null;
+        }
         if (this._stats) {
             this._stats.destroy();
             this._stats = null;
         }
+        if (this._statsTooltip) {
+            this._statsTooltip.destroy();
+            this._statsTooltip = null;
+        }
         this._statsBox = null;
+        this._statsButton = null;
+        this._statsState = null;
+        this._statHoverKey = null;
+        this._statHoverActor = null;
         this._cpuChip = null;
         this._ramChip = null;
         this._swapChip = null;

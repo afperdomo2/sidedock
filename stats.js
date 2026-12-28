@@ -21,13 +21,25 @@ export class StatsMonitor {
         this._diskQuery = false;
         this._prevCpu = null;
         this._cpuPercent = null;
+        this._cpuCores = typeof GLib.get_num_processors === 'function'
+            ? GLib.get_num_processors()
+            : 0;
         this._memoryText = '--';
         this._memoryPercent = 0;
+        this._memoryUsed = 0;
+        this._memoryTotal = 0;
+        this._memoryFree = 0;
         this._swapText = '--';
         this._swapPercent = 0;
+        this._swapUsed = 0;
+        this._swapTotal = 0;
+        this._swapFree = 0;
         this._diskText = '--';
         this._diskPercent = 0;
         this._diskDetail = '';
+        this._diskUsed = 0;
+        this._diskTotal = 0;
+        this._diskFree = 0;
 
         this._tick();
         this._timerId = GLib.timeout_add_seconds(
@@ -42,13 +54,23 @@ export class StatsMonitor {
     get state() {
         return {
             cpuPercent: this._cpuPercent,
+            cpuCores: this._cpuCores,
             memoryText: this._memoryText,
             memoryPercent: this._memoryPercent,
+            memoryUsed: this._memoryUsed,
+            memoryTotal: this._memoryTotal,
+            memoryFree: this._memoryFree,
             swapText: this._swapText,
             swapPercent: this._swapPercent,
+            swapUsed: this._swapUsed,
+            swapTotal: this._swapTotal,
+            swapFree: this._swapFree,
             diskText: this._diskText,
             diskPercent: this._diskPercent,
             diskDetail: this._diskDetail,
+            diskUsed: this._diskUsed,
+            diskTotal: this._diskTotal,
+            diskFree: this._diskFree,
         };
     }
 
@@ -81,6 +103,9 @@ export class StatsMonitor {
                     if (total <= 0)
                         return;
                     const used = usedAttr > 0 ? Math.min(total, usedAttr) : Math.max(0, total - free);
+                    this._diskUsed = used;
+                    this._diskTotal = total;
+                    this._diskFree = Math.max(0, total - used);
                     this._diskPercent = (used / total) * 100;
                     this._diskText = `${Math.round(this._diskPercent)}%`;
                     this._diskDetail = `${formatMemory(used)} de ${formatMemory(total)}`;
@@ -174,8 +199,14 @@ export class StatsMonitor {
 
         const used = Math.max(0, total - available);
         const swapUsed = Math.max(0, swapTotal - swapFree);
+        this._memoryUsed = used;
+        this._memoryTotal = total;
+        this._memoryFree = Math.max(0, available);
         this._memoryText = formatMemory(used);
         this._memoryPercent = (used / total) * 100;
+        this._swapUsed = swapUsed;
+        this._swapTotal = swapTotal;
+        this._swapFree = Math.max(0, swapTotal - swapUsed);
         this._swapText = formatMemory(swapUsed);
         this._swapPercent = swapTotal > 0 ? (swapUsed / swapTotal) * 100 : 0;
         this._notify();

@@ -104,12 +104,39 @@
     padding: 0;
 }
 
+.rincon-stats-button {
+    padding: 1px 2px;
+    border-radius: 9px;
+}
+
+.rincon-stats-button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
 .rincon-stats {
-    spacing: 2px;
+    spacing: 5px;
+}
+
+.rincon-stats-card {
+    background-color: rgba(255, 255, 255, 0.055);
+    border-radius: 8px;
+    padding: 2px 5px;
+    spacing: 1px;
 }
 
 .rincon-stat-chip {
-    spacing: 4px;
+    spacing: 3px;
+    padding: 1px 0;
+}
+
+.rincon-stats-tooltip {
+    background-color: #1c1c20;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    padding: 5px 8px;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 500;
 }
 
 .rincon-stat-icon {
@@ -216,7 +243,8 @@
 /* Popups: the shell theme can render the popup box light, so force a dark
    surface and explicit foreground colors for readability. */
 .rincon-docker-menu,
-.rincon-weather-menu {
+.rincon-weather-menu,
+.rincon-stats-menu {
     background-color: #1c1c20;
     background-gradient-direction: none;
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -575,4 +603,66 @@
 
 .rincon-weather-auto:hover {
     background-color: rgba(255, 255, 255, 0.16);
+}
+
+.rincon-stats-popup {
+    spacing: 8px;
+    color: #ffffff;
+    min-width: 392px;
+}
+
+.rincon-stats-title {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rincon-stats-popup-grid {
+    spacing: 8px;
+}
+
+.rincon-stats-popup-column {
+    spacing: 8px;
+}
+
+.rincon-stats-detail-card {
+    spacing: 4px;
+    padding: 8px 9px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.rincon-stats-detail-header {
+    spacing: 6px;
+}
+
+.rincon-stats-detail-icon {
+    color: rgba(255, 255, 255, 0.80);
+}
+
+.rincon-stats-detail-title {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.rincon-stats-detail-value {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rincon-stats-detail-bar {
+    padding: 0;
+    margin: 1px 0 2px;
+}
+
+.rincon-stats-detail-line {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+}
+
+.rincon-stats-hint {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 9px;
 }
