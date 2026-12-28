@@ -247,6 +247,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
 | `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
 | `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
+| `searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
 | `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker nuevo y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |

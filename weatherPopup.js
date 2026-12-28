@@ -8,6 +8,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {createSearchEntry} from './searchEntry.js';
+
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search' +
     '?name={query}&count=8&language=es&format=json';
 const SEARCH_DEBOUNCE_MS = 350;
@@ -86,25 +88,27 @@ export class WeatherPopup {
         header.add_child(headerText);
         this._content.add_child(header);
 
-        this._entry = new St.Entry({
-            style_class: 'rincon-weather-search',
+        this._entry = createSearchEntry({
             hint_text: 'Buscar ciudad o municipio…',
-            can_focus: true,
-            x_expand: true,
+            onChanged: () => this._onTextChanged(),
+            onActivate: () => this._searchNow(),
         });
-        this._entry.clutter_text.connect('text-changed', () => this._onTextChanged());
-        this._entry.clutter_text.connect('activate', () => this._searchNow());
         this._content.add_child(this._entry);
 
         this._hintLabel = new St.Label({
             text: 'Escribe al menos 2 letras para buscar.',
             style_class: 'rincon-weather-hint',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
         });
+        this._hintLabel.clutter_text.line_wrap = true;
         this._content.add_child(this._hintLabel);
 
         this._resultsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-weather-results',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
         });
         this._content.add_child(this._resultsBox);
 
@@ -113,8 +117,17 @@ export class WeatherPopup {
             reactive: true,
             track_hover: true,
             can_focus: false,
-            label: 'Usar ubicación automática (IP)',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
         });
+        const autoLabel = new St.Label({
+            text: 'Usar ubicación automática (IP)',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        autoLabel.clutter_text.x_align = Clutter.ActorAlign.START;
+        this._autoButton.child = autoLabel;
         this._autoButton.connect('clicked', () => this._selectAuto());
         this._content.add_child(this._autoButton);
 
@@ -168,6 +181,17 @@ export class WeatherPopup {
             this._hintLabel.text = 'Escribe al menos 2 letras para buscar.';
             this._hintLabel.show();
         }
+    }
+
+    _messageLabel(text) {
+        const label = new St.Label({
+            text,
+            style_class: 'rincon-weather-message',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+        });
+        label.clutter_text.line_wrap = true;
+        return label;
     }
 
     _cancelSearch() {
@@ -231,10 +255,7 @@ export class WeatherPopup {
 
         this._clearResults();
         this._hintLabel.hide();
-        this._resultsBox.add_child(new St.Label({
-            text: 'Buscando…',
-            style_class: 'rincon-weather-message',
-        }));
+        this._resultsBox.add_child(this._messageLabel('Buscando…'));
 
         const message = Soup.Message.new(
             'GET', GEOCODING_URL.replace('{query}', encodeURIComponent(query)));
@@ -271,11 +292,7 @@ export class WeatherPopup {
         if (this._destroyed)
             return;
         this._clearResults();
-        this._resultsBox.add_child(new St.Label({
-            text,
-            style_class: 'rincon-weather-message',
-            width: 356,
-        }));
+        this._resultsBox.add_child(this._messageLabel(text));
     }
 
     _renderResults(results) {
@@ -295,27 +312,36 @@ export class WeatherPopup {
                 reactive: true,
                 track_hover: true,
                 can_focus: false,
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
             });
             const box = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
                 style_class: 'rincon-weather-result-text',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
             });
             const name = new St.Label({
                 text: result.name || 'Sin nombre',
                 style_class: 'rincon-weather-result-name',
                 x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
             });
             ellipsize(name);
             box.add_child(name);
             const detailParts = [];
             if (result.admin1 && result.admin1 !== result.name)
                 detailParts.push(result.admin1);
+            if (result.admin2 && result.admin2 !== result.admin1 &&
+                result.admin2 !== result.name)
+                detailParts.push(result.admin2);
             if (result.country)
                 detailParts.push(result.country);
             const detail = new St.Label({
                 text: detailParts.join(', '),
                 style_class: 'rincon-weather-result-detail',
                 x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
             });
             ellipsize(detail);
             box.add_child(detail);

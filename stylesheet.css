@@ -490,7 +490,7 @@
     font-size: 11px;
 }
 
-.rincon-weather-search {
+.rincon-search-entry {
     background-color: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
@@ -499,26 +499,40 @@
     font-size: 12px;
 }
 
-.rincon-weather-search:focus {
+.rincon-search-entry:focus {
     border-color: rgba(97, 114, 255, 0.85);
 }
 
-.rincon-weather-search .hint-text {
+.rincon-search-entry .hint-text {
     color: rgba(255, 255, 255, 0.45);
 }
 
-.rincon-weather-hint {
+.rincon-search-icon {
     color: rgba(255, 255, 255, 0.55);
+}
+
+.rincon-search-clear {
+    color: rgba(255, 255, 255, 0.70);
+}
+
+.rincon-search-clear:hover {
+    color: #ffffff;
+}
+
+.rincon-weather-hint {
+    color: rgba(255, 255, 255, 0.65);
     font-size: 10px;
+    text-align: left;
 }
 
 .rincon-weather-results {
-    spacing: 1px;
+    spacing: 2px;
 }
 
 .rincon-weather-result {
-    padding: 5px 6px;
+    padding: 6px 8px;
     border-radius: 7px;
+    text-align: left;
 }
 
 .rincon-weather-result:hover {
@@ -526,24 +540,28 @@
 }
 
 .rincon-weather-result-text {
-    spacing: 0;
+    spacing: 1px;
+    text-align: left;
 }
 
 .rincon-weather-result-name {
     color: #ffffff;
     font-size: 12px;
     font-weight: 600;
+    text-align: left;
 }
 
 .rincon-weather-result-detail {
-    color: rgba(255, 255, 255, 0.58);
+    color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
+    text-align: left;
 }
 
 .rincon-weather-message {
-    color: rgba(255, 255, 255, 0.65);
+    color: rgba(255, 255, 255, 0.75);
     font-size: 11px;
     padding: 4px 2px;
+    text-align: left;
 }
 
 .rincon-weather-auto {
@@ -552,6 +570,7 @@
     background-color: rgba(255, 255, 255, 0.08);
     color: #cfd8ff;
     font-size: 11px;
+    text-align: left;
 }
 
 .rincon-weather-auto:hover {
