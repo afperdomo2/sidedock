@@ -38,10 +38,9 @@ const PROGRESS_TRACK_HEIGHT = 14;
 const VOLUME_TRACK_WIDTH = 36;
 const VOLUME_TRACK_HEIGHT = 16;
 const SEEK_THROTTLE_MS = 100;
-const WEATHER_DESC_WIDTH = 68;
-const WEATHER_CITY_WIDTH = 96;
-const OPENCODE_BAR_WIDTH = 32;
-const OPENCODE_BAR_HEIGHT = 4;
+const WEATHER_TEMP_WIDTH = 34;
+const WEATHER_DESC_WIDTH = 90;
+const WEATHER_CITY_WIDTH = 180;
 
 function localIconFile(iconFile) {
     return Gio.File.new_for_path(
@@ -341,26 +340,55 @@ export class RinconBar {
         });
         Main.uiGroup.add_child(this._statsTooltip);
 
+        this._statusCluster = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-status-cluster',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._servicesStrip = new St.BoxLayout({
+            style_class: 'rincon-services-strip',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        const opencodeRow = new St.BoxLayout({
+            style_class: 'rincon-opencode-bar-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        opencodeRow.add_child(localIcon(
+            'opencode-go-symbolic.svg', 12, 'rincon-opencode-bar-logo'));
+        opencodeRow.add_child(new St.Label({
+            text: 'OpenCode',
+            style_class: 'rincon-opencode-bar-title',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._opencodePercentLabel = new St.Label({
+            text: '--%',
+            style_class: 'rincon-opencode-bar-percent',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        opencodeRow.add_child(this._opencodePercentLabel);
+        this._opencodeButton = new St.Button({
+            style_class: 'rincon-button rincon-opencode-bar-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'OpenCode Go',
+            child: opencodeRow,
+        });
+        this._servicesStrip.add_child(this._opencodeButton);
+        this._servicesStrip.add_child(new St.Label({
+            text: '·',
+            style_class: 'rincon-token-dot',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+
         const portsChip = new St.BoxLayout({
             style_class: 'rincon-ports-bar-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        const portsBarText = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-ports-bar-text',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const portsBarTitleRow = new St.BoxLayout({
-            style_class: 'rincon-ports-bar-title-row',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        portsBarTitleRow.add_child(new St.Icon({
-            icon_name: 'network-server-symbolic',
-            icon_size: 15,
-            style_class: 'rincon-ports-bar-logo',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        portsBarTitleRow.add_child(new St.Label({
+        portsChip.add_child(localIcon(
+            'port-symbolic.svg', 12, 'rincon-ports-bar-logo'));
+        portsChip.add_child(new St.Label({
             text: 'Puertos',
             style_class: 'rincon-ports-bar-title',
             y_align: Clutter.ActorAlign.CENTER,
@@ -368,10 +396,9 @@ export class RinconBar {
         this._portsCountLabel = new St.Label({
             text: 'ninguno',
             style_class: 'rincon-ports-bar-count',
+            y_align: Clutter.ActorAlign.CENTER,
         });
-        portsBarText.add_child(portsBarTitleRow);
-        portsBarText.add_child(this._portsCountLabel);
-        portsChip.add_child(portsBarText);
+        portsChip.add_child(this._portsCountLabel);
         this._portsButton = new St.Button({
             style_class: 'rincon-button rincon-ports-bar-button',
             reactive: true,
@@ -380,54 +407,37 @@ export class RinconBar {
             accessible_name: 'Puertos en uso',
             child: portsChip,
         });
-        this.actor.add_child(this._portsButton);
+        this._servicesStrip.add_child(this._portsButton);
+        this._servicesStrip.add_child(new St.Label({
+            text: '·',
+            style_class: 'rincon-token-dot',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
 
         const dockerChip = new St.BoxLayout({
             style_class: 'rincon-docker-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        const dockerTextBox = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-text',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const dockerTitleRow = new St.BoxLayout({
-            style_class: 'rincon-docker-title-line',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        dockerTitleRow.add_child(localIcon('docker-symbolic.svg', 17, 'rincon-docker-logo'));
+        dockerChip.add_child(localIcon('container-symbolic.svg', 12, 'rincon-docker-logo'));
         this._dockerTitleLabel = new St.Label({
             text: 'Docker',
             style_class: 'rincon-docker-title-small',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        dockerTitleRow.add_child(this._dockerTitleLabel);
-        this._dockerStatusRow = new St.BoxLayout({
-            style_class: 'rincon-docker-status-row',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
+        dockerChip.add_child(this._dockerTitleLabel);
         this._dockerDot = new St.Bin({
             style_class: 'rincon-docker-dot rincon-docker-dot-off',
             width: 6,
             height: 6,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        dockerChip.add_child(this._dockerDot);
         this._dockerCountLabel = new St.Label({
-            text: 'Sin conexión',
+            text: '—',
             style_class: 'rincon-docker-count',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._dockerSubLabel = new St.Label({
-            text: '',
-            style_class: 'rincon-docker-sub',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._dockerStatusRow.add_child(this._dockerDot);
-        this._dockerStatusRow.add_child(this._dockerCountLabel);
-        this._dockerStatusRow.add_child(this._dockerSubLabel);
-        dockerTextBox.add_child(dockerTitleRow);
-        dockerTextBox.add_child(this._dockerStatusRow);
-        dockerChip.add_child(dockerTextBox);
+        dockerChip.add_child(this._dockerCountLabel);
         this._dockerButton = new St.Button({
             style_class: 'rincon-button rincon-docker-button',
             reactive: true,
@@ -436,59 +446,8 @@ export class RinconBar {
             accessible_name: 'Docker',
             child: dockerChip,
         });
-        this.actor.add_child(this._dockerButton);
-
-        const opencodeChip = new St.BoxLayout({
-            style_class: 'rincon-opencode-bar-chip',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const opencodeText = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-opencode-bar-text',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const opencodeTitleRow = new St.BoxLayout({
-            style_class: 'rincon-opencode-bar-title-row',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        opencodeTitleRow.add_child(localIcon(
-            'opencode-go-symbolic.svg', 15, 'rincon-opencode-bar-logo'));
-        opencodeTitleRow.add_child(new St.Label({
-            text: 'OpenCode Go',
-            style_class: 'rincon-opencode-bar-title',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        const opencodeUsageRow = new St.BoxLayout({
-            style_class: 'rincon-opencode-bar-usage-row',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._opencodeBar = new St.DrawingArea({
-            style_class: 'rincon-opencode-bar-track',
-            width: OPENCODE_BAR_WIDTH,
-            height: OPENCODE_BAR_HEIGHT,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._opencodeBar.connect('repaint', area => this._drawOpenCodeBar(area));
-        this._opencodePercentLabel = new St.Label({
-            text: '--%',
-            style_class: 'rincon-opencode-bar-percent',
-            width: 30,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        opencodeUsageRow.add_child(this._opencodeBar);
-        opencodeUsageRow.add_child(this._opencodePercentLabel);
-        opencodeText.add_child(opencodeTitleRow);
-        opencodeText.add_child(opencodeUsageRow);
-        opencodeChip.add_child(opencodeText);
-        this._opencodeButton = new St.Button({
-            style_class: 'rincon-button rincon-opencode-bar-button',
-            reactive: true,
-            track_hover: true,
-            can_focus: false,
-            accessible_name: 'OpenCode Go',
-            child: opencodeChip,
-        });
-        this.actor.add_child(this._opencodeButton);
+        this._servicesStrip.add_child(this._dockerButton);
+        this._statusCluster.add_child(this._servicesStrip);
 
         this._weatherBox = new St.BoxLayout({
             style_class: 'rincon-weather',
@@ -496,11 +455,9 @@ export class RinconBar {
         });
         this._weatherIcon = localIcon('weather/cloudy.svg', 18, 'rincon-weather-icon');
         this._weatherBox.add_child(this._weatherIcon);
-
         const weatherText = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-weather-text',
-            y_align: Clutter.ActorAlign.CENTER,
         });
         const weatherCurrentRow = new St.BoxLayout({
             style_class: 'rincon-weather-temp-row',
@@ -509,37 +466,40 @@ export class RinconBar {
         this._weatherTemp = new St.Label({
             text: '--°',
             style_class: 'rincon-weather-temp',
+            width: WEATHER_TEMP_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        weatherCurrentRow.add_child(this._weatherTemp);
         this._weatherDesc = new St.Label({
             text: 'Clima --',
             style_class: 'rincon-weather-desc',
             width: WEATHER_DESC_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        weatherCurrentRow.add_child(this._weatherDesc);
+        weatherText.add_child(weatherCurrentRow);
         this._weatherCity = new St.Label({
             text: '',
             style_class: 'rincon-weather-city',
             width: WEATHER_CITY_WIDTH,
         });
+        weatherText.add_child(this._weatherCity);
+        this._weatherBox.add_child(weatherText);
         for (const label of [this._weatherDesc, this._weatherCity]) {
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             label.clutter_text.line_wrap = false;
         }
-        weatherCurrentRow.add_child(this._weatherTemp);
-        weatherCurrentRow.add_child(this._weatherDesc);
-        weatherText.add_child(weatherCurrentRow);
-        weatherText.add_child(this._weatherCity);
-        this._weatherBox.add_child(weatherText);
         this._weatherButton = new St.Button({
             style_class: 'rincon-button rincon-weather-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: 'Cambiar ubicación del clima',
+            x_align: Clutter.ActorAlign.START,
             child: this._weatherBox,
         });
-        this.actor.add_child(this._weatherButton);
+        this._statusCluster.add_child(this._weatherButton);
+        this.actor.add_child(this._statusCluster);
 
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
@@ -785,34 +745,6 @@ export class RinconBar {
                 const fillWidth = Math.max(height, width * fraction);
                 const [r, g, b] = chip.color;
                 cr.setSourceRGBA(r, g, b, 0.95);
-                roundedRect(cr, 0, 0, fillWidth, height, height / 2);
-                cr.fill();
-            }
-        } finally {
-            cr.$dispose();
-        }
-    }
-
-    _drawOpenCodeBar(area) {
-        if (this._destroyed || this._actorDisposed)
-            return;
-        const [width, height] = area.get_surface_size();
-        const cr = area.get_context();
-        try {
-            const fraction = Math.min(1, Math.max(0, (this._opencodePercent ?? 0) / 100));
-            cr.setSourceRGBA(1, 1, 1, 0.18);
-            roundedRect(cr, 0, 0, width, height, height / 2);
-            cr.fill();
-            if (fraction > 0) {
-                const fillWidth = Math.max(height, width * fraction);
-                let color = [0.49, 0.76, 1.0];
-                if (this._opencodeStatus === 'rate-limited' ||
-                    (this._opencodePercent ?? 0) >= 100) {
-                    color = [1.0, 0.42, 0.42];
-                } else if ((this._opencodePercent ?? 0) >= 80) {
-                    color = [1.0, 0.82, 0.4];
-                }
-                cr.setSourceRGBA(color[0], color[1], color[2], 0.95);
                 roundedRect(cr, 0, 0, fillWidth, height, height / 2);
                 cr.fill();
             }
@@ -1173,14 +1105,13 @@ export class RinconBar {
 
     _updateDockerState(state) {
         if (this._destroyed || this._actorDisposed || !this._dockerTitleLabel ||
-            !this._dockerSubLabel || !this._dockerButton ||
-            !this._dockerDot || !this._dockerCountLabel)
+            !this._dockerButton || !this._dockerDot || !this._dockerCountLabel)
             return;
 
         this._dockerTitleLabel.text = 'Docker';
         if (state.available) {
             const count = state.activeCount;
-            this._dockerCountLabel.text = count === 1 ? '1 activo' : `${count} activos`;
+            this._dockerCountLabel.text = String(count);
             if (count > 0)
                 this._dockerCountLabel.add_style_class_name('rincon-docker-count-active');
             else
@@ -1188,16 +1119,15 @@ export class RinconBar {
             this._dockerDot.style_class = count > 0
                 ? 'rincon-docker-dot'
                 : 'rincon-docker-dot rincon-docker-dot-off';
-            this._dockerSubLabel.text = count > 0
-                ? `· ${formatBytes(state.memoryBytes)}`
-                : '';
-            this._dockerButton.accessible_name = `Docker: ${count} contenedores activos, ` +
+            const countText = count === 1
+                ? '1 contenedor activo'
+                : `${count} contenedores activos`;
+            this._dockerButton.accessible_name = `Docker: ${countText}, ` +
                 `${formatBytes(state.memoryBytes)} de RAM, ${formatBytes(state.diskBytes)} en disco`;
         } else {
-            this._dockerCountLabel.text = 'Sin conexión';
+            this._dockerCountLabel.text = '—';
             this._dockerCountLabel.remove_style_class_name('rincon-docker-count-active');
             this._dockerDot.style_class = 'rincon-docker-dot rincon-docker-dot-off';
-            this._dockerSubLabel.text = '';
             this._dockerButton.accessible_name = 'Docker no disponible';
         }
         this._dockerPopup?.setState(state);
@@ -1209,7 +1139,7 @@ export class RinconBar {
             return;
 
         if (!state.available) {
-            this._portsCountLabel.text = 'sin datos';
+            this._portsCountLabel.text = '--';
             this._portsCountLabel.remove_style_class_name('rincon-ports-bar-count-active');
             this._portsButton.accessible_name = 'Puertos en uso no disponible';
         } else {
@@ -1239,7 +1169,7 @@ export class RinconBar {
 
     _updateOpenCodeState(state) {
         if (this._destroyed || this._actorDisposed || !this._opencodeButton ||
-            !this._opencodePercentLabel || !this._opencodeBar)
+            !this._opencodePercentLabel)
             return;
 
         const monthly = state?.available ? state.meters?.monthly : null;
@@ -1250,7 +1180,7 @@ export class RinconBar {
             const pct = Math.round(percent);
             this._opencodePercentLabel.text = `${pct}%`;
             let percentClass = 'rincon-opencode-bar-percent';
-            if (this._opencodeStatus === 'rate-limited' || percent >= 100)
+            if (this._opencodeStatus === 'rate-limited' || percent >= 90)
                 percentClass += ' rincon-opencode-bar-percent-danger';
             else if (percent >= 80)
                 percentClass += ' rincon-opencode-bar-percent-warning';
@@ -1273,7 +1203,6 @@ export class RinconBar {
             this._opencodeButton.accessible_name =
                 'OpenCode Go no disponible. Clic para ver detalle';
         }
-        this._opencodeBar.queue_repaint();
         this._opencodePopup?.setState(state);
     }
 
@@ -1602,8 +1531,6 @@ export class RinconBar {
         }
         this._dockerButton = null;
         this._dockerTitleLabel = null;
-        this._dockerSubLabel = null;
-        this._dockerStatusRow = null;
         this._dockerDot = null;
         this._dockerCountLabel = null;
 
@@ -1631,10 +1558,11 @@ export class RinconBar {
             this._opencodeMonitor = null;
         }
         this._opencodeButton = null;
-        this._opencodeBar = null;
         this._opencodePercentLabel = null;
         this._opencodePercent = 0;
         this._opencodeStatus = null;
+        this._statusCluster = null;
+        this._servicesStrip = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);

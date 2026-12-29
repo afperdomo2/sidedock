@@ -153,31 +153,36 @@
     font-size: 12px;
 }
 
-.rincon-docker-button {
-    padding: 3px 5px;
-    border-radius: 8px;
+.rincon-status-cluster {
+    spacing: 2px;
+}
+
+.rincon-services-strip {
+    spacing: 0;
+}
+
+.rincon-token-dot {
+    color: rgba(255, 255, 255, 0.35);
+    font-size: 11px;
+    padding: 0 1px;
+}
+
+.rincon-docker-button,
+.rincon-opencode-bar-button,
+.rincon-ports-bar-button,
+.rincon-weather-button {
+    padding: 2px 3px;
+    border-radius: 7px;
 }
 
 .rincon-docker-chip {
-    spacing: 0;
-}
-
-.rincon-docker-title-line {
-    spacing: 4px;
-}
-
-.rincon-docker-text {
-    spacing: 0;
+    spacing: 3px;
 }
 
 .rincon-docker-title-small {
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
-}
-
-.rincon-docker-status-row {
-    spacing: 5px;
 }
 
 .rincon-docker-dot {
@@ -199,26 +204,8 @@
     font-weight: 600;
 }
 
-.rincon-docker-sub {
-    color: rgba(255, 255, 255, 0.62);
-    font-size: 10px;
-}
-
-.rincon-opencode-bar-button {
-    padding: 3px 5px;
-    border-radius: 8px;
-}
-
-.rincon-opencode-bar-chip {
-    spacing: 0;
-}
-
-.rincon-opencode-bar-text {
-    spacing: 0;
-}
-
-.rincon-opencode-bar-title-row {
-    spacing: 4px;
+.rincon-opencode-bar-row {
+    spacing: 2px;
 }
 
 .rincon-opencode-bar-logo {
@@ -229,10 +216,6 @@
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
-}
-
-.rincon-opencode-bar-usage-row {
-    spacing: 4px;
 }
 
 .rincon-opencode-bar-percent {
@@ -249,21 +232,8 @@
     color: #ff7b72;
 }
 
-.rincon-ports-bar-button {
-    padding: 3px 5px;
-    border-radius: 8px;
-}
-
 .rincon-ports-bar-chip {
-    spacing: 0;
-}
-
-.rincon-ports-bar-text {
-    spacing: 0;
-}
-
-.rincon-ports-bar-title-row {
-    spacing: 4px;
+    spacing: 3px;
 }
 
 .rincon-ports-bar-logo {
@@ -286,11 +256,6 @@
     font-weight: 600;
 }
 
-.rincon-weather-button {
-    padding: 3px 5px;
-    border-radius: 8px;
-}
-
 .rincon-weather {
     spacing: 4px;
 }
@@ -305,17 +270,17 @@
 
 .rincon-weather-temp {
     color: #ffffff;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
 }
 
 .rincon-weather-desc {
     color: rgba(255, 255, 255, 0.78);
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .rincon-weather-city {
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 255, 255, 0.66);
     font-size: 10px;
 }
 

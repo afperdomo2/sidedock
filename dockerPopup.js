@@ -223,7 +223,7 @@ export class DockerPopup {
             style_class: 'rincon-docker-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        titleRow.add_child(localIcon('docker-symbolic.svg', 19, 'rincon-docker-popup-logo'));
+        titleRow.add_child(localIcon('docker-symbolic.svg', 22, 'rincon-docker-popup-logo'));
         titleRow.add_child(new St.Label({
             text: 'Docker',
             style_class: 'rincon-docker-title',

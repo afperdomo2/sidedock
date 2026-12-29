@@ -184,7 +184,9 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
 La barra es una sola fila compacta, de altura similar al dock y con fondo negro
 puro para pantallas OLED: a la izquierda el reproductor (con carátula, título con
 ecualizador inline, progreso y una fila de transporte y volumen); a la derecha
-las estadísticas apiladas, Puertos, Docker y el clima.
+las estadísticas apiladas y una tira de notificación: arriba OpenCode Go,
+Puertos y Docker separados por puntos, y debajo el clima en dos líneas
+(condición y ciudad/departamento).
 
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento); el
   movimiento se mantiene fluido porque los límites se calculan una sola vez al
@@ -211,9 +213,10 @@ las estadísticas apiladas, Puertos, Docker y el clima.
   libre o núcleos); al hacer clic se abre el panel **Consumos del sistema** con
   tarjetas 2×2 (CPU, Disco, RAM y SWAP) que muestran porcentaje, barra grande y
   valores usados/libres, sin reconstruirse en cada actualización.
-- **Puertos**: muestra el icono de red junto a `Puertos` y el número de puertos
-  de desarrollo en escucha (`ninguno`, `2 dev`); el total de puertos TCP queda
-  en el panel. Al hacer clic se abre un panel con resumen, filtro **Todos/Dev**
+- **Puertos**: muestra un icono de conector de 12 px junto a `Puertos` y el
+  número de puertos de desarrollo en escucha (`ninguno`, `2 dev`); el total de
+  puertos TCP queda en el panel. Al hacer clic se abre un panel con resumen,
+  filtro **Todos/Dev**
   y lista de puertos con su servicio conocido (Vite, Next.js, PostgreSQL,
   Redis…), proceso/PID o contenedor Docker, y la dirección de escucha (`local`,
   `todas` o IP concreta). Cada fila permite **Abrir** en el navegador los
@@ -224,9 +227,10 @@ las estadísticas apiladas, Puertos, Docker y el clima.
   los procesos críticos de GNOME/GNOME Shell nunca se pueden matar. Lee `ss
   -ltnpH` de forma asíncrona cada 5 segundos y refresca al abrir el panel,
   conservando la posición del scroll si la lista no cambia.
-- **Docker**: muestra el logotipo junto al texto `Docker` y una segunda línea
-  con un punto de estado, el número de contenedores encendidos (`1 activo`,
-  `2 activos`…) y la RAM usada. Al hacer clic se abre un panel oscuro con el
+- **Docker**: muestra un icono de contenedor de 12 px, el texto `Docker`, un
+  punto de estado y el número de contenedores encendidos (el logotipo completo
+  queda en la cabecera del panel); la RAM y el espacio en disco siguen en el
+  panel y en el texto accesible. Al hacer clic se abre un panel oscuro con el
   desglose de imágenes, contenedores, volúmenes y caché de build (con iconos) y
   el espacio total en disco; la lista abre filtrada en **Activos**, permite
   cambiar a **Todos** y tiene un interruptor aparte para agrupar por proyecto
@@ -234,18 +238,22 @@ las estadísticas apiladas, Puertos, Docker y el clima.
   estado y tiempo en español (los detenidos en rojo) y botones **Detener**,
   **Iniciar** o **Reiniciar**. Habla con la API de Docker por el socket Unix
   `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando `docker`; si
-  Docker no está disponible muestra `Sin conexión` sin errores.
-- **OpenCode Go**: muestra una mini-barra y el porcentaje mensual de la
-  suscripción; al hacer clic se abre un panel con los tres límites que devuelve
-  el servicio (`5 horas`, `Semanal` y `Mensual`), cada uno con su porcentaje,
-  barra y hora de reinicio. Consulta
+  Docker no está disponible muestra `—` sin errores.
+- **OpenCode Go**: muestra un icono de IA de 12 px, el texto `OpenCode` y el
+  porcentaje mensual a la derecha, sin barra en la tira (`OpenCode Go` completo
+  en el panel); el porcentaje pasa a ámbar entre 80 y 89 % y a rojo desde 90 % o
+  con `rate-limited`. Al hacer clic se abre un panel con los tres límites que
+  devuelve el servicio (`5 horas`,
+  `Semanal` y `Mensual`), cada uno con su porcentaje, barra y hora de reinicio.
+  Consulta
   `https://opencode.ai/inference/go/v1/usage` cada 5 minutos y al abrir el
   panel. La credencial se lee solo en memoria de `OPENCODE_API_KEY` (o
   `OPENCODE_GO_API_KEY`) y, si no existe, de `opencode auth export`; nunca se
   guarda en GSettings, en el repositorio ni se escribe en los logs. Si falta la
   credencial o falla la red, conserva el último dato y lo indica en el panel.
-- **Clima**: muestra icono a color, temperatura y condición en la primera línea
-  y municipio/departamento en la segunda (el texto se recorta si es más largo).
+- **Clima**: dos columnas, una con el icono a color y otra con dos filas:
+  temperatura y condición arriba, y municipio y departamento abajo (el texto se
+  recorta si es más largo).
   Obtiene la ubicación aproximada por IP (cacheada 12 h en
   `~/.cache/rincon/weather-location.json`) o usa la ubicación elegida a mano, y
   consulta Open-Meteo cada 10 minutos mediante Soup, sin API key ni dependencias

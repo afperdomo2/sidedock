@@ -67,7 +67,7 @@ function formatReset(iso) {
 function meterLevel(meter) {
     if (!meter)
         return 'normal';
-    if (meter.status === 'rate-limited' || meter.percent >= 100)
+    if (meter.status === 'rate-limited' || meter.percent >= 90)
         return 'danger';
     if (meter.percent >= 80)
         return 'warning';
@@ -284,7 +284,7 @@ export class OpenCodeGoPopup {
             if (fraction > 0) {
                 const fillWidth = Math.max(height, width * fraction);
                 let color = [0.49, 0.76, 1.0];
-                if (meterState.status === 'rate-limited' || meterState.percent >= 100)
+                if (meterState.status === 'rate-limited' || meterState.percent >= 90)
                     color = [1.0, 0.42, 0.42];
                 else if (meterState.percent >= 80)
                     color = [1.0, 0.82, 0.4];
@@ -352,7 +352,7 @@ export class OpenCodeGoPopup {
             else if (level === 'warning')
                 percentClass += ' rincon-opencode-card-percent-warning';
             refs.percentLabel.style_class = percentClass;
-            refs.statusLabel.visible = level === 'danger';
+            refs.statusLabel.visible = meter.status === 'rate-limited' || percent >= 100;
             refs.resetLabel.text = formatReset(meter.resetsAt);
             refs.bar.queue_repaint();
         }
