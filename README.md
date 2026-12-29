@@ -251,9 +251,9 @@ Puertos y Docker separados por puntos, y debajo el clima en dos líneas
   `OPENCODE_GO_API_KEY`) y, si no existe, de `opencode auth export`; nunca se
   guarda en GSettings, en el repositorio ni se escribe en los logs. Si falta la
   credencial o falla la red, conserva el último dato y lo indica en el panel.
-- **Clima**: dos columnas, una con el icono a color y otra con dos filas:
-  temperatura y condición arriba, y municipio y departamento abajo (el texto se
-  recorta si es más largo).
+- **Clima**: dos columnas, una con el icono a color y la temperatura y otra con
+  dos filas: condición arriba y municipio y departamento abajo (los textos se
+  recortan con `…` si son más largos).
   Obtiene la ubicación aproximada por IP (cacheada 12 h en
   `~/.cache/rincon/weather-location.json`) o usa la ubicación elegida a mano, y
   consulta Open-Meteo cada 10 minutos mediante Soup, sin API key ni dependencias

@@ -38,8 +38,7 @@ const PROGRESS_TRACK_HEIGHT = 14;
 const VOLUME_TRACK_WIDTH = 36;
 const VOLUME_TRACK_HEIGHT = 16;
 const SEEK_THROTTLE_MS = 100;
-const WEATHER_TEMP_WIDTH = 34;
-const WEATHER_DESC_WIDTH = 90;
+const WEATHER_DESC_WIDTH = 100;
 const WEATHER_CITY_WIDTH = 180;
 
 function localIconFile(iconFile) {
@@ -453,31 +452,30 @@ export class RinconBar {
             style_class: 'rincon-weather',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._weatherIcon = localIcon('weather/cloudy.svg', 18, 'rincon-weather-icon');
-        this._weatherBox.add_child(this._weatherIcon);
+        const weatherCurrent = new St.BoxLayout({
+            style_class: 'rincon-weather-current',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._weatherIcon = localIcon('weather/cloudy.svg', 26, 'rincon-weather-icon');
+        weatherCurrent.add_child(this._weatherIcon);
+        this._weatherTemp = new St.Label({
+            text: '--°',
+            style_class: 'rincon-weather-temp',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        weatherCurrent.add_child(this._weatherTemp);
+        this._weatherBox.add_child(weatherCurrent);
+
         const weatherText = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-weather-text',
         });
-        const weatherCurrentRow = new St.BoxLayout({
-            style_class: 'rincon-weather-temp-row',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._weatherTemp = new St.Label({
-            text: '--°',
-            style_class: 'rincon-weather-temp',
-            width: WEATHER_TEMP_WIDTH,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        weatherCurrentRow.add_child(this._weatherTemp);
         this._weatherDesc = new St.Label({
             text: 'Clima --',
             style_class: 'rincon-weather-desc',
             width: WEATHER_DESC_WIDTH,
-            y_align: Clutter.ActorAlign.CENTER,
         });
-        weatherCurrentRow.add_child(this._weatherDesc);
-        weatherText.add_child(weatherCurrentRow);
+        weatherText.add_child(this._weatherDesc);
         this._weatherCity = new St.Label({
             text: '',
             style_class: 'rincon-weather-city',

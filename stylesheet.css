@@ -257,6 +257,10 @@
 }
 
 .rincon-weather {
+    spacing: 6px;
+}
+
+.rincon-weather-current {
     spacing: 4px;
 }
 
@@ -264,13 +268,9 @@
     spacing: 0;
 }
 
-.rincon-weather-temp-row {
-    spacing: 4px;
-}
-
 .rincon-weather-temp {
     color: #ffffff;
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 700;
 }
 
