@@ -230,6 +230,26 @@ export class PomodoroMonitor {
         this._emit();
     }
 
+    setPhasePreset(phase, minutes) {
+        if (this._destroyed || !['work', 'short', 'long'].includes(phase))
+            return;
+        const keys = {
+            work: 'pomodoro-work-min',
+            short: 'pomodoro-short-min',
+            long: 'pomodoro-long-min',
+        };
+        const maxValues = {work: 120, short: 60, long: 120};
+        const fallback = {work: 25, short: 5, long: 15};
+        const value = Math.min(maxValues[phase],
+            Math.max(1, Math.round(Number(minutes) || fallback[phase])));
+        this._settings.set_int(keys[phase], value);
+        this.selectPhase(phase);
+    }
+
+    setWorkPreset(minutes) {
+        this.setPhasePreset('work', minutes);
+    }
+
     destroy() {
         if (this._destroyed)
             return;

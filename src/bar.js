@@ -695,7 +695,6 @@ export class SidedockBar {
             ['show-opencode', () => this._updateVisibility()],
             ['show-weather', () => this._updateVisibility()],
             ['show-pomodoro', () => this._updateVisibility()],
-            ['pomodoro-hide-idle', () => this._updateVisibility()],
             ['stats-interval', () => this._stats?.setInterval(
                 this._settings.get_int('stats-interval'))],
             ['ports-interval', () => this._portsMonitor?.setInterval(
@@ -743,10 +742,7 @@ export class SidedockBar {
                 (!autoHide || this._relevant.opencode),
             weather: allow('weather') && settings.get_boolean('show-weather') &&
                 (!autoHide || this._relevant.weather),
-            pomodoro: allow('pomodoro') &&
-                settings.get_boolean('show-pomodoro') &&
-                (!settings.get_boolean('pomodoro-hide-idle') ||
-                    (this._pomodoroState?.phase && this._pomodoroState.phase !== 'idle')),
+            pomodoro: allow('pomodoro') && settings.get_boolean('show-pomodoro'),
         };
         this._visibleTokens = show;
         if (this._statsButton)
@@ -912,7 +908,7 @@ export class SidedockBar {
                 return 'Pomodoro: sin datos';
             const time = formatTimer(state.remainingSeconds);
             if (state.phase === 'idle')
-                return `Pomodoro: inactivo · ${time} para iniciar`;
+                return 'Pomodoro: inactivo · clic para iniciar';
             const phase = state.phase === 'work'
                 ? 'Trabajo'
                 : state.phase === 'long' ? 'Descanso largo' : 'Descanso corto';
@@ -1666,6 +1662,7 @@ export class SidedockBar {
         const running = Boolean(state?.running);
         const time = formatTimer(state?.remainingSeconds ?? 0);
         this._pomodoroTimeLabel.text = time;
+        this._pomodoroTimeLabel.visible = phase !== 'idle';
         let timeClass = 'sidedock-pomodoro-bar-time';
         if (phase === 'short' || phase === 'long')
             timeClass += ' sidedock-pomodoro-bar-time-break';
@@ -1677,7 +1674,7 @@ export class SidedockBar {
 
         if (phase === 'idle') {
             this._pomodoroButton.accessible_name =
-                `Pomodoro inactivo, ${time} para iniciar. Clic para abrir`;
+                'Pomodoro inactivo. Clic para abrir';
         } else {
             const phaseName = phase === 'work'
                 ? 'Trabajo'

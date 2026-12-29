@@ -152,17 +152,18 @@ de OpenCode Go solo se mantienen en memoria.
 
 ### 🍅 Pomodoro
 
-- Token en la tira con icono de tomate rojo y cuenta atrás (`25:00`); el color
-  del tiempo indica el estado (trabajo, pausa o descanso).
-- Al hacer clic se abre un panel con modos Trabajo/Descanso/Largo, botones
-  Iniciar/Pausar/Reanudar, Saltar y Reiniciar, barra de progreso y sesiones
-  completadas hoy.
+- En reposo muestra solo el tomate rojo; al iniciar aparece la cuenta atrás al
+  lado (`25:00`) y el color indica el estado (trabajo, pausa o descanso).
+- Al hacer clic se abre un panel con modos `Trabajo · 25 min`,
+  `Descanso · 5 min` y `Largo · 15 min` y presets rápidos según la fase activa
+  (`15/25/45` min para trabajo, `3/5/10` para descanso, `10/15/30` para
+  descanso largo), botones Iniciar/Pausar/Reanudar, Saltar y Reiniciar, barra
+  de progreso y sesiones completadas hoy.
 - Notifica al terminar cada fase y puede iniciar los descansos automáticamente;
   `Super+Alt+P` inicia o pausa el temporizador. `Super+Alt+R` también cicla
   hasta su panel.
-- Preferencias: mostrar token, ocultarlo cuando está inactivo, duraciones de
-  trabajo/descanso, sesiones antes del descanso largo e inicio automático de
-  descansos.
+- Preferencias: mostrar token, duraciones de trabajo/descanso, sesiones antes
+  del descanso largo e inicio automático de descansos.
 
 ### 🌤️ Clima
 
@@ -204,8 +205,8 @@ Extensiones) permite:
   `Personal`, `Presentación`).
 - Elegir la unidad de clima (°C/°F) y los intervalos de refresco de Consumos,
   Puertos, Docker, OpenCode Go y Clima.
-- Configurar Pomodoro: duraciones de trabajo/descansos, sesiones antes del
-  descanso largo, inicio automático de descansos y visibilidad del token.
+- Configurar Pomodoro: mostrar el tomate, duraciones de trabajo/descansos,
+  sesiones antes del descanso largo e inicio automático de descansos.
 
 `Super+Alt+R` cicla entre los paneles visibles y `Super+Alt+P` inicia o pausa
 Pomodoro.

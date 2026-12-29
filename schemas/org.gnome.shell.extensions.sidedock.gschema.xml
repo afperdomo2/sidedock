@@ -129,11 +129,6 @@
       <summary>Show the Pomodoro token</summary>
       <description>Show the Pomodoro timer token in the bar.</description>
     </key>
-    <key name="pomodoro-hide-idle" type="b">
-      <default>false</default>
-      <summary>Hide Pomodoro when idle</summary>
-      <description>Hide the Pomodoro token when there is no active or paused session.</description>
-    </key>
     <key name="pomodoro-work-min" type="i">
       <default>25</default>
       <summary>Pomodoro work duration in minutes</summary>

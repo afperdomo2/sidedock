@@ -11,9 +11,9 @@ import {EXTENSION_DIR} from '../paths.js';
 const PROGRESS_WIDTH = 340;
 const PROGRESS_HEIGHT = 6;
 const MODES = [
-    {key: 'work', text: 'Trabajo'},
-    {key: 'short', text: 'Descanso'},
-    {key: 'long', text: 'Largo'},
+    {key: 'work', text: 'Trabajo', presets: [15, 25, 45], presetLabel: 'Duración trabajo'},
+    {key: 'short', text: 'Descanso', presets: [3, 5, 10], presetLabel: 'Duración descanso'},
+    {key: 'long', text: 'Largo', presets: [10, 15, 30], presetLabel: 'Duración descanso largo'},
 ];
 
 function roundedRect(cr, x, y, width, height, radius) {
@@ -53,6 +53,8 @@ export class PomodoroPopup {
         this._monitor = monitor;
         this._destroyed = false;
         this._modes = {};
+        this._presets = [];
+        this._activePhase = 'work';
         this._progressState = {phase: 'idle', remainingSeconds: 0, totalSeconds: 1};
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
@@ -131,6 +133,39 @@ export class PomodoroPopup {
             this._modes[mode.key] = {button, label};
         }
         this._content.add_child(modes);
+
+        const presetsRow = new St.BoxLayout({
+            style_class: 'sidedock-pomodoro-presets',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._presetsLabel = new St.Label({
+            text: 'Duración trabajo',
+            style_class: 'sidedock-pomodoro-presets-label',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        presetsRow.add_child(this._presetsLabel);
+        for (let i = 0; i < 3; i++) {
+            const label = new St.Label({
+                text: '',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            const button = new St.Button({
+                style_class: 'sidedock-pomodoro-preset',
+                reactive: true,
+                track_hover: true,
+                can_focus: false,
+                child: label,
+            });
+            const ref = {button, label, minutes: 0};
+            button.connect('clicked', () => {
+                if (ref.minutes > 0)
+                    this._monitor?.setPhasePreset(this._activePhase, ref.minutes);
+            });
+            presetsRow.add_child(button);
+            this._presets.push(ref);
+        }
+        this._content.add_child(presetsRow);
 
         this._timeLabel = new St.Label({
             text: '25:00',
@@ -258,11 +293,23 @@ export class PomodoroPopup {
             if (!refs)
                 continue;
             const minutes = Math.round((durations[mode.key] ?? 0) / 60);
-            refs.label.text = `${mode.text} ${minutes}`;
+            refs.label.text = `${mode.text} ${minutes} min`;
             refs.button.style_class = mode.key === activeKey
                 ? 'sidedock-pomodoro-mode sidedock-pomodoro-mode-active'
                 : 'sidedock-pomodoro-mode';
         }
+        const activeMode = MODES.find(mode => mode.key === activeKey) ?? MODES[0];
+        this._activePhase = activeMode.key;
+        const currentMinutes = Math.round((durations[activeMode.key] ?? 0) / 60);
+        this._presetsLabel.text = activeMode.presetLabel;
+        this._presets.forEach((ref, index) => {
+            const minutes = activeMode.presets[index];
+            ref.minutes = minutes;
+            ref.label.text = `${minutes} min`;
+            ref.button.style_class = currentMinutes === minutes
+                ? 'sidedock-pomodoro-preset sidedock-pomodoro-preset-active'
+                : 'sidedock-pomodoro-preset';
+        });
 
         this._timeLabel.text = formatTime(state.remainingSeconds);
         this._progressState = {
@@ -306,6 +353,8 @@ export class PomodoroPopup {
             return;
         this._destroyed = true;
         this._modes = {};
+        this._presets = [];
+        this._presetsLabel = null;
 
         if (this._menu) {
             this._manager?.removeMenu(this._menu);

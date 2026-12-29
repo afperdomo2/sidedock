@@ -100,10 +100,8 @@ export default class SidedockPreferences extends ExtensionPreferences {
         });
         page.add(pomodoro);
         addSwitch(pomodoro, settings, 'show-pomodoro',
-            'Mostrar token en la barra', 'Muestra el temporizador Pomodoro.');
-        addSwitch(pomodoro, settings, 'pomodoro-hide-idle',
-            'Ocultar cuando está inactivo',
-            'Oculta el token si no hay una sesión activa o en pausa.');
+            'Mostrar token en la barra',
+            'Muestra el tomate en la tira; el contador aparece al iniciar.');
         addSpin(pomodoro, settings, 'pomodoro-work-min',
             'Trabajo (min)', null, 1, 120);
         addSpin(pomodoro, settings, 'pomodoro-short-min',
