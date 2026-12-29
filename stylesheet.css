@@ -47,8 +47,8 @@
     margin: 1px 0;
 }
 
-.rincon-track-info {
-    spacing: 0;
+.rincon-title-row {
+    spacing: 4px;
 }
 
 .rincon-track-title {
@@ -63,7 +63,7 @@
 }
 
 .rincon-controls-row {
-    spacing: 4px;
+    spacing: 0;
 }
 
 .rincon-media {
@@ -87,17 +87,12 @@
     color: #ffffff;
 }
 
-.rincon-media-side {
-    spacing: 2px;
-}
-
 .rincon-equalizer {
     margin: 0;
 }
 
 .rincon-volume {
     spacing: 2px;
-    padding-top: 1px;
 }
 
 .rincon-volume-button {

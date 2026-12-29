@@ -113,7 +113,7 @@ solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
-Cada fase está etiquetada en Git (`fase-1` … `fase-10`). Para probar una
+Cada fase está etiquetada en Git (`fase-1` … `fase-11`). Para probar una
 fase concreta:
 
 ```bash
@@ -167,27 +167,34 @@ make dev
   conservando el panel de consumos, el icono de Docker queda junto a su texto, el
   ecualizador y el volumen comparten una columna en el reproductor y la barra usa
   fondo negro OLED con arrastre optimizado.
+- **F11**: el reproductor adopta una tira compacta sin columna lateral: el
+  ecualizador de 5 barras queda inline en la fila del título, el bloque mide
+  144 px (título útil de 126 px y progreso de 144 px) y el volumen comparte fila
+  con los botones de transporte, alineado al borde derecho del progreso. El
+  hueco entre `⏭` y el volumen baja a 7 px; sin reproductor, el volumen sigue
+  activo y los controles de medios quedan atenuados.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
 ## Uso
 
 La barra es una sola fila compacta, de altura similar al dock y con fondo negro
-puro para pantallas OLED: a la izquierda el reproductor (con el ecualizador y el
-volumen en una columna lateral); a la derecha las estadísticas apiladas, Puertos,
-Docker y el clima.
+puro para pantallas OLED: a la izquierda el reproductor (con carátula, título con
+ecualizador inline, progreso y una fila de transporte y volumen); a la derecha
+las estadísticas apiladas, Puertos, Docker y el clima.
 
 - Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento); el
   movimiento se mantiene fluido porque los límites se calculan una sola vez al
   empezar el arrastre y se pausan las animaciones de la barra.
 - **Reproductor**: muestra la carátula y el título del reproductor activo por
-  MPRIS (Chrome, VLC, Spotify, etc.), una barra de progreso con duración (clic o
-  arrastre para adelantar/atrasar) y los botones de anterior/siguiente con
-  triángulo y barra (`|◀`, `▶|`) y reproducir/pausar. A la derecha hay una columna
-  con el ecualizador de píxeles arriba y el volumen debajo, lo que deja el
-  título y la barra de progreso más angostos. Si no hay reproductor, los
-  controles y la barra quedan atenuados y desactivados, la carátula muestra un
-  icono musical y el ecualizador queda quieto.
+  MPRIS (Chrome, VLC, Spotify, etc.), una barra de progreso ancha (144 px, clic o
+  arrastre para adelantar/atrasar) y una fila inferior con los botones de
+  anterior/siguiente con triángulo y barra (`|◀`, `▶|`), reproducir/pausar a la
+  izquierda y el volumen del sistema a la derecha. El ecualizador de píxeles es
+  un glifo compacto de 5 barras integrado en la fila del título. Si no hay
+  reproductor, los controles y la barra quedan atenuados y desactivados, la
+  carátula muestra un icono musical y el ecualizador queda quieto; el volumen
+  sigue disponible porque pertenece al sistema.
 - **Volumen del sistema**: icono de altavoz (clic para silenciar/activar) y barra
   arrastrable; los puntos de las barras de volumen y progreso crecen al pasar el
   cursor para mejorar la precisión. La rueda del ratón sobre el bloque sube o
@@ -271,6 +278,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
   duro, tooltips detallados y panel de consumos al hacer clic.
 - **F10**: bloque y panel de puertos TCP en escucha con etiquetas de servicios
   conocidos, integración con Docker, apertura en navegador y kill seguro.
+- **F11**: reproductor en tira compacta con ecualizador inline de 5 barras,
+  bloque de 144 px (progreso de 144 px) y volumen alineado con el transporte;
+  sin columna lateral.
 
 ## Estructura
 

@@ -22,13 +22,18 @@ const INACTIVE_OPACITY = 96;
 const HANDLE_DOTS = '\u283f';
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
-const EQUALIZER_COLS = 8;
+const EQUALIZER_COLS = 5;
 const EQUALIZER_PIXEL = 2;
 const EQUALIZER_GAP = 1;
+const EQUALIZER_HEIGHT = 12;
 const EQUALIZER_INTERVAL_MS = 110;
-const TRACK_WIDTH = 112;
+const EQUALIZER_WIDTH = EQUALIZER_COLS * EQUALIZER_PIXEL +
+    (EQUALIZER_COLS - 1) * EQUALIZER_GAP;
+const TITLE_ROW_GAP = 4;
+const MEDIA_WIDTH = 144;
+const TITLE_WIDTH = MEDIA_WIDTH - EQUALIZER_WIDTH - TITLE_ROW_GAP;
 const PROGRESS_TRACK_HEIGHT = 14;
-const VOLUME_TRACK_WIDTH = 44;
+const VOLUME_TRACK_WIDTH = 36;
 const VOLUME_TRACK_HEIGHT = 16;
 const SEEK_THROTTLE_MS = 100;
 const DOCKER_MAX_DOTS = 8;
@@ -151,28 +156,40 @@ export class RinconBar {
         this._mediaMain = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-media-main',
+            width: MEDIA_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
 
-        this._trackBox = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-track-info',
-            width: TRACK_WIDTH,
+        this._titleRow = new St.BoxLayout({
+            style_class: 'rincon-title-row',
+            width: MEDIA_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._titleLabel = new St.Label({
             text: 'Sin reproducción',
             style_class: 'rincon-track-title',
-            width: TRACK_WIDTH,
+            width: TITLE_WIDTH,
+            y_align: Clutter.ActorAlign.CENTER,
         });
         this._titleLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._titleLabel.clutter_text.line_wrap = false;
-        this._trackBox.add_child(this._titleLabel);
-        this._mediaMain.add_child(this._trackBox);
+        this._titleRow.add_child(this._titleLabel);
+
+        this._equalizer = new St.DrawingArea({
+            style_class: 'rincon-equalizer',
+            width: EQUALIZER_WIDTH,
+            height: EQUALIZER_HEIGHT,
+            x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.CENTER,
+            opacity: INACTIVE_OPACITY,
+        });
+        this._equalizer.connect('repaint', area => this._drawEqualizer(area));
+        this._titleRow.add_child(this._equalizer);
+        this._mediaMain.add_child(this._titleRow);
 
         this._progressTrack = new St.DrawingArea({
             style_class: 'rincon-progress-track',
-            width: TRACK_WIDTH,
+            width: MEDIA_WIDTH,
             height: PROGRESS_TRACK_HEIGHT,
             reactive: true,
             track_hover: true,
@@ -201,34 +218,11 @@ export class RinconBar {
 
         this._controlsRow = new St.BoxLayout({
             style_class: 'rincon-controls-row',
+            width: MEDIA_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._mediaMain.add_child(this._controlsRow);
         this._mediaSection.add_child(this._mediaMain);
-
-        this._mediaSide = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-media-side',
-            y_align: Clutter.ActorAlign.FILL,
-        });
-        this._mediaSide.add_constraint(new Clutter.BindConstraint({
-            source: this._mediaMain,
-            coordinate: Clutter.BindCoordinate.HEIGHT,
-            offset: 0,
-        }));
-
-        this._equalizer = new St.DrawingArea({
-            style_class: 'rincon-equalizer',
-            width: EQUALIZER_COLS * EQUALIZER_PIXEL +
-                (EQUALIZER_COLS - 1) * EQUALIZER_GAP,
-            height: 24,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.FILL,
-            opacity: INACTIVE_OPACITY,
-        });
-        this._equalizer.connect('repaint', area => this._drawEqualizer(area));
-        this._mediaSide.add_child(this._equalizer);
-        this._mediaSection.add_child(this._mediaSide);
 
         this._mediaBox = new St.BoxLayout({
             style_class: 'rincon-media',
@@ -305,11 +299,8 @@ export class RinconBar {
         });
         this._volumeBox.add_child(this._volumeButton);
         this._volumeBox.add_child(this._volumeTrack);
-        this._mediaSide.add_child(this._volumeBox);
-        for (const actor of [this._mediaMain, this._mediaSide, this._volumeBox]) {
-            this._connect(actor, 'notify::height',
-                () => this._syncEqualizerHeight());
-        }
+        this._controlsRow.add_child(new St.Widget({x_expand: true}));
+        this._controlsRow.add_child(this._volumeBox);
 
         this.actor.add_child(new St.Label({
             text: '\u2502',
@@ -753,24 +744,6 @@ export class RinconBar {
         }
     }
 
-    _syncEqualizerHeight() {
-        if (this._destroyed || this._actorDisposed || !this._equalizer ||
-            !this._mediaSide || !this._volumeBox)
-            return;
-
-        const sideHeight = this._mediaSide.height || this._mediaMain?.height || 0;
-        const volumeHeight = this._volumeBox.height || 0;
-        if (sideHeight <= 0 || volumeHeight <= 0)
-            return;
-
-        const spacing = 2;
-        const target = Math.max(8, Math.floor(sideHeight - volumeHeight - spacing));
-        if (this._equalizer.height === target)
-            return;
-        this._equalizer.height = target;
-        this._equalizer.queue_repaint();
-    }
-
     _drawEqualizer(area) {
         if (this._destroyed || this._actorDisposed)
             return;
@@ -790,10 +763,10 @@ export class RinconBar {
             for (let col = 0; col < EQUALIZER_COLS; col++) {
                 let level;
                 if (playing) {
-                    const wave = Math.sin(this._equalizerPhase + col * 0.95);
+                    const wave = Math.sin(this._equalizerPhase + col * 1.15);
                     const flutter = Math.sin(this._equalizerPhase * 0.43 + col * 1.7) * 0.35;
                     level = Math.round(
-                        rows * (0.32 + 0.68 * Math.abs(wave + flutter * 0.5)));
+                        rows * (0.25 + 0.75 * Math.abs(wave + flutter * 0.5)));
                 } else {
                     level = 1;
                 }
@@ -810,19 +783,6 @@ export class RinconBar {
                         originY + (rows - 1 - row) * (pixel + gap),
                         pixel, pixel);
                     cr.fill();
-                }
-
-                if (playing) {
-                    const bob = Math.sin(this._equalizerPhase * 1.4 + col * 0.9) > 0 ? 1 : 0;
-                    const floatRow = level + bob;
-                    if (floatRow < rows) {
-                        cr.setSourceRGBA(1.0, 0.62, 0.92, 0.72);
-                        cr.rectangle(
-                            originX + col * (pixel + gap),
-                            originY + (rows - 1 - floatRow) * (pixel + gap),
-                            pixel, pixel);
-                        cr.fill();
-                    }
                 }
             }
         } finally {
@@ -904,7 +864,7 @@ export class RinconBar {
             return;
         const [stageX] = event.get_coords();
         const [actorX] = this._progressTrack.get_transformed_position();
-        const width = this._progressTrack.width || TRACK_WIDTH;
+        const width = this._progressTrack.width || MEDIA_WIDTH;
         const fraction = Math.min(1, Math.max(0, (stageX - actorX) / width));
         this._seekTarget = fraction;
         this._progressTrack.queue_repaint();
@@ -1514,12 +1474,11 @@ export class RinconBar {
         this._prevButton = null;
         this._playPauseButton = null;
         this._nextButton = null;
-        this._trackBox = null;
+        this._titleRow = null;
         this._titleLabel = null;
         this._coverIcon = null;
         this._mediaSection = null;
         this._mediaMain = null;
-        this._mediaSide = null;
         this._controlsRow = null;
 
         if (this._artCancellable) {

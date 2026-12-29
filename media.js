@@ -265,20 +265,37 @@ export class MediaController {
         const rawTrackId = unwrap(metadata['mpris:trackid']);
         const rawLength = unwrap(metadata['mpris:length']);
 
-        entry.title = typeof rawTitle === 'string' ? rawTitle : '';
+        const nextTitle = typeof rawTitle === 'string' ? rawTitle : '';
         const artists = Array.isArray(rawArtist) ? rawArtist : [rawArtist];
-        entry.artist = artists
+        const nextArtist = artists
             .map(value => unwrap(value))
             .filter(value => typeof value === 'string' && value.length > 0)
             .join(', ');
-        entry.artUrl = typeof rawArtUrl === 'string' ? rawArtUrl : '';
+        const nextArtUrl = typeof rawArtUrl === 'string' ? rawArtUrl : '';
         const nextTrackId = typeof rawTrackId === 'string' ? rawTrackId : '';
+        const nextLengthUs = Number.isFinite(Number(rawLength)) && Number(rawLength) > 0
+            ? Number(rawLength)
+            : 0;
+
+        // Browsers can publish transient artwork changes (for example, while
+        // hovering video previews) while the actual track stays the same.
+        // Keep the artwork already shown for this track instead of flickering.
+        const sameTrack = entry.title === nextTitle &&
+            entry.artist === nextArtist &&
+            entry.trackId === nextTrackId &&
+            entry.lengthUs === nextLengthUs;
+        const nextArtwork = sameTrack && entry.artUrl &&
+            nextArtUrl !== entry.artUrl
+            ? entry.artUrl
+            : nextArtUrl;
+
+        entry.title = nextTitle;
+        entry.artist = nextArtist;
+        entry.artUrl = nextArtwork;
         if (entry.trackId && nextTrackId && entry.trackId !== nextTrackId)
             entry.positionUs = 0;
         entry.trackId = nextTrackId;
-        entry.lengthUs = Number.isFinite(Number(rawLength)) && Number(rawLength) > 0
-            ? Number(rawLength)
-            : 0;
+        entry.lengthUs = nextLengthUs;
     }
 
     _onPlayerChanged(entry) {
