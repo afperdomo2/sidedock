@@ -7,7 +7,9 @@ muestra CPU, RAM y SWAP con iconos y mini-barras (el disco queda en el panel de
 consumos), vigila Docker (contenedores activos, RAM y disco) con un panel para
 iniciar, detener y reiniciar contenedores,
 vigila los puertos TCP en escucha con un panel para abrir, matar procesos o
-detener contenedores y muestra el estado del clima local con ubicación seleccionable.
+detener contenedores, muestra el consumo mensual de OpenCode Go con los límites
+de 5 horas, semanal y mensual, y muestra el estado del clima local con ubicación
+seleccionable.
 
 > Nombre provisional. UUID de la extensión: `rincon@felipe`.
 
@@ -15,6 +17,7 @@ detener contenedores y muestra el estado del clima local con ubicación seleccio
 
 - Ubuntu 26.04 con GNOME Shell 50 en Wayland.
 - GJS con módulos ES (sin dependencias externas).
+- Opcional para OpenCode Go: el CLI `opencode` con la cuenta conectada (`opencode auth export` la lee) o la variable de entorno `OPENCODE_API_KEY`.
 - Para la sesión de pruebas: `mutter-dev-bin` y `gnome-shell-extension-manager`.
 
 ```bash
@@ -232,6 +235,15 @@ las estadísticas apiladas, Puertos, Docker y el clima.
   **Iniciar** o **Reiniciar**. Habla con la API de Docker por el socket Unix
   `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando `docker`; si
   Docker no está disponible muestra `Sin conexión` sin errores.
+- **OpenCode Go**: muestra una mini-barra y el porcentaje mensual de la
+  suscripción; al hacer clic se abre un panel con los tres límites que devuelve
+  el servicio (`5 horas`, `Semanal` y `Mensual`), cada uno con su porcentaje,
+  barra y hora de reinicio. Consulta
+  `https://opencode.ai/inference/go/v1/usage` cada 5 minutos y al abrir el
+  panel. La credencial se lee solo en memoria de `OPENCODE_API_KEY` (o
+  `OPENCODE_GO_API_KEY`) y, si no existe, de `opencode auth export`; nunca se
+  guarda en GSettings, en el repositorio ni se escribe en los logs. Si falta la
+  credencial o falla la red, conserva el último dato y lo indica en el panel.
 - **Clima**: muestra icono a color, temperatura y condición en la primera línea
   y municipio/departamento en la segunda (el texto se recorta si es más largo).
   Obtiene la ubicación aproximada por IP (cacheada 12 h en
@@ -243,9 +255,9 @@ las estadísticas apiladas, Puertos, Docker y el clima.
   departamento) en GSettings y permite volver a la ubicación automática por IP
   indicando cuál está activa. Si no hay red conserva la última lectura y, si
   aún no tiene datos, muestra `--°` y `Clima --`.
-- Los paneles de Puertos, Docker y Consumos se actualizan en vivo sin saltar al
-  inicio de la lista ni parpadear; el texto secundario usa un tamaño mínimo de
-  10 px y mayor contraste.
+- Los paneles de Puertos, Docker, Consumos y OpenCode Go se actualizan en vivo
+  sin saltar al inicio de la lista ni parpadear; el texto secundario usa un
+  tamaño mínimo de 10 px y mayor contraste.
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
 - La barra no se sale del monitor y puede arrastrarse encima del dock (se limita
@@ -304,10 +316,12 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
 | `ports.js` | Monitor asíncrono de puertos TCP en escucha con `ss` y kill seguro. |
 | `portsPopup.js` | Panel de puertos con filtros, apertura, kill y parada de Docker. |
+| `opencodeGo.js` | Monitor del consumo de OpenCode Go y lectura segura de la credencial. |
+| `opencodeGoPopup.js` | Panel con los límites de 5 horas, semanal y mensual. |
 | `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
 | `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
 | `searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
-| `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker nuevo y clima a color). |
+| `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker, OpenCode Go y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra y de los paneles de Puertos, Docker, clima y consumos. |

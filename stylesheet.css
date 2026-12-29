@@ -204,6 +204,51 @@
     font-size: 10px;
 }
 
+.rincon-opencode-bar-button {
+    padding: 3px 5px;
+    border-radius: 8px;
+}
+
+.rincon-opencode-bar-chip {
+    spacing: 0;
+}
+
+.rincon-opencode-bar-text {
+    spacing: 0;
+}
+
+.rincon-opencode-bar-title-row {
+    spacing: 4px;
+}
+
+.rincon-opencode-bar-logo {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.rincon-opencode-bar-title {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.rincon-opencode-bar-usage-row {
+    spacing: 4px;
+}
+
+.rincon-opencode-bar-percent {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.rincon-opencode-bar-percent-warning {
+    color: #ffd166;
+}
+
+.rincon-opencode-bar-percent-danger {
+    color: #ff7b72;
+}
+
 .rincon-ports-bar-button {
     padding: 3px 5px;
     border-radius: 8px;
@@ -279,7 +324,8 @@
 .rincon-docker-menu,
 .rincon-weather-menu,
 .rincon-ports-menu,
-.rincon-stats-menu {
+.rincon-stats-menu,
+.rincon-opencode-menu {
     background-color: #000000;
     background-gradient-direction: none;
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -794,6 +840,117 @@
 
 .rincon-stats-detail-line {
     color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+}
+
+/* OpenCode Go panel */
+.rincon-opencode-popup {
+    spacing: 8px;
+    color: #ffffff;
+    min-width: 380px;
+}
+
+.rincon-opencode-header {
+    spacing: 3px;
+}
+
+.rincon-opencode-title-row {
+    spacing: 7px;
+}
+
+.rincon-opencode-popup-icon {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.rincon-opencode-title {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rincon-opencode-summary {
+    color: rgba(255, 255, 255, 0.64);
+    font-size: 11px;
+}
+
+.rincon-opencode-refresh {
+    padding: 4px 6px;
+    border-radius: 7px;
+}
+
+.rincon-opencode-refresh:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-opencode-refresh-icon {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.rincon-opencode-message {
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 11px;
+}
+
+.rincon-opencode-cards {
+    spacing: 8px;
+}
+
+.rincon-opencode-card {
+    padding: 8px 9px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.06);
+    spacing: 5px;
+}
+
+.rincon-opencode-card-header {
+    spacing: 6px;
+}
+
+.rincon-opencode-card-title {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.rincon-opencode-card-status {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background-color: rgba(255, 95, 95, 0.22);
+    color: #ff9b9b;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.rincon-opencode-card-percent {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rincon-opencode-card-percent-warning {
+    color: #ffd166;
+}
+
+.rincon-opencode-card-percent-danger {
+    color: #ff7b72;
+}
+
+.rincon-opencode-card-bar {
+    padding: 0;
+    margin: 1px 0;
+}
+
+.rincon-opencode-card-footer {
+    spacing: 6px;
+}
+
+.rincon-opencode-card-hint {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+}
+
+.rincon-opencode-card-reset {
+    color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
 }
 

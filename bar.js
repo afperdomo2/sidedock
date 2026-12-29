@@ -9,6 +9,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {DockerMonitor, formatBytes} from './docker.js';
 import {DockerPopup} from './dockerPopup.js';
 import {MediaController} from './media.js';
+import {OpenCodeGoMonitor} from './opencodeGo.js';
+import {OpenCodeGoPopup} from './opencodeGoPopup.js';
 import {PortMonitor} from './ports.js';
 import {PortPopup} from './portsPopup.js';
 import {StatsMonitor, formatMemory} from './stats.js';
@@ -38,6 +40,8 @@ const VOLUME_TRACK_HEIGHT = 16;
 const SEEK_THROTTLE_MS = 100;
 const WEATHER_DESC_WIDTH = 68;
 const WEATHER_CITY_WIDTH = 96;
+const OPENCODE_BAR_WIDTH = 32;
+const OPENCODE_BAR_HEIGHT = 4;
 
 function localIconFile(iconFile) {
     return Gio.File.new_for_path(
@@ -102,6 +106,8 @@ export class RinconBar {
         this._volume = 0;
         this._volumeMuted = false;
         this._volumeAvailable = false;
+        this._opencodePercent = 0;
+        this._opencodeStatus = null;
 
         this.actor = new St.BoxLayout({
             name: 'rinconBar',
@@ -432,6 +438,58 @@ export class RinconBar {
         });
         this.actor.add_child(this._dockerButton);
 
+        const opencodeChip = new St.BoxLayout({
+            style_class: 'rincon-opencode-bar-chip',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const opencodeText = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-opencode-bar-text',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const opencodeTitleRow = new St.BoxLayout({
+            style_class: 'rincon-opencode-bar-title-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        opencodeTitleRow.add_child(localIcon(
+            'opencode-go-symbolic.svg', 15, 'rincon-opencode-bar-logo'));
+        opencodeTitleRow.add_child(new St.Label({
+            text: 'OpenCode Go',
+            style_class: 'rincon-opencode-bar-title',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const opencodeUsageRow = new St.BoxLayout({
+            style_class: 'rincon-opencode-bar-usage-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._opencodeBar = new St.DrawingArea({
+            style_class: 'rincon-opencode-bar-track',
+            width: OPENCODE_BAR_WIDTH,
+            height: OPENCODE_BAR_HEIGHT,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._opencodeBar.connect('repaint', area => this._drawOpenCodeBar(area));
+        this._opencodePercentLabel = new St.Label({
+            text: '--%',
+            style_class: 'rincon-opencode-bar-percent',
+            width: 30,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        opencodeUsageRow.add_child(this._opencodeBar);
+        opencodeUsageRow.add_child(this._opencodePercentLabel);
+        opencodeText.add_child(opencodeTitleRow);
+        opencodeText.add_child(opencodeUsageRow);
+        opencodeChip.add_child(opencodeText);
+        this._opencodeButton = new St.Button({
+            style_class: 'rincon-button rincon-opencode-bar-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'OpenCode Go',
+            child: opencodeChip,
+        });
+        this.actor.add_child(this._opencodeButton);
+
         this._weatherBox = new St.BoxLayout({
             style_class: 'rincon-weather',
             y_align: Clutter.ActorAlign.CENTER,
@@ -553,6 +611,13 @@ export class RinconBar {
             this._weatherButton, this._settings, this._weather);
         this._weatherButton.connect('clicked', () => this._weatherPopup?.toggle());
         this._updateWeatherState(this._weather.state);
+
+        this._opencodeMonitor = new OpenCodeGoMonitor(
+            state => this._updateOpenCodeState(state));
+        this._opencodePopup = new OpenCodeGoPopup(
+            this._opencodeButton, this._opencodeMonitor);
+        this._opencodeButton.connect('clicked', () => this._opencodePopup?.toggle());
+        this._updateOpenCodeState(this._opencodeMonitor.state);
 
         this._restorePosition();
         this._updateCursor();
@@ -720,6 +785,34 @@ export class RinconBar {
                 const fillWidth = Math.max(height, width * fraction);
                 const [r, g, b] = chip.color;
                 cr.setSourceRGBA(r, g, b, 0.95);
+                roundedRect(cr, 0, 0, fillWidth, height, height / 2);
+                cr.fill();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    _drawOpenCodeBar(area) {
+        if (this._destroyed || this._actorDisposed)
+            return;
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        try {
+            const fraction = Math.min(1, Math.max(0, (this._opencodePercent ?? 0) / 100));
+            cr.setSourceRGBA(1, 1, 1, 0.18);
+            roundedRect(cr, 0, 0, width, height, height / 2);
+            cr.fill();
+            if (fraction > 0) {
+                const fillWidth = Math.max(height, width * fraction);
+                let color = [0.49, 0.76, 1.0];
+                if (this._opencodeStatus === 'rate-limited' ||
+                    (this._opencodePercent ?? 0) >= 100) {
+                    color = [1.0, 0.42, 0.42];
+                } else if ((this._opencodePercent ?? 0) >= 80) {
+                    color = [1.0, 0.82, 0.4];
+                }
+                cr.setSourceRGBA(color[0], color[1], color[2], 0.95);
                 roundedRect(cr, 0, 0, fillWidth, height, height / 2);
                 cr.fill();
             }
@@ -1144,6 +1237,46 @@ export class RinconBar {
         this._portsPopup?.setState(state);
     }
 
+    _updateOpenCodeState(state) {
+        if (this._destroyed || this._actorDisposed || !this._opencodeButton ||
+            !this._opencodePercentLabel || !this._opencodeBar)
+            return;
+
+        const monthly = state?.available ? state.meters?.monthly : null;
+        if (monthly) {
+            const percent = monthly.percent ?? 0;
+            this._opencodePercent = percent;
+            this._opencodeStatus = monthly.status ?? 'ok';
+            const pct = Math.round(percent);
+            this._opencodePercentLabel.text = `${pct}%`;
+            let percentClass = 'rincon-opencode-bar-percent';
+            if (this._opencodeStatus === 'rate-limited' || percent >= 100)
+                percentClass += ' rincon-opencode-bar-percent-danger';
+            else if (percent >= 80)
+                percentClass += ' rincon-opencode-bar-percent-warning';
+            this._opencodePercentLabel.style_class = percentClass;
+
+            const parts = [`OpenCode Go: consumo mensual ${pct}%`];
+            const weekly = state.meters?.weekly;
+            const rolling = state.meters?.rolling;
+            if (weekly)
+                parts.push(`semanal ${Math.round(weekly.percent)}%`);
+            if (rolling)
+                parts.push(`5 horas ${Math.round(rolling.percent)}%`);
+            this._opencodeButton.accessible_name =
+                `${parts.join(', ')}. Clic para ver detalle`;
+        } else {
+            this._opencodePercent = 0;
+            this._opencodeStatus = null;
+            this._opencodePercentLabel.text = '--%';
+            this._opencodePercentLabel.style_class = 'rincon-opencode-bar-percent';
+            this._opencodeButton.accessible_name =
+                'OpenCode Go no disponible. Clic para ver detalle';
+        }
+        this._opencodeBar.queue_repaint();
+        this._opencodePopup?.setState(state);
+    }
+
     _updateWeatherState(state) {
         if (this._destroyed || this._actorDisposed || !this._weatherTemp ||
             !this._weatherDesc || !this._weatherCity || !this._weatherIcon)
@@ -1488,6 +1621,20 @@ export class RinconBar {
         this._weatherTemp = null;
         this._weatherDesc = null;
         this._weatherCity = null;
+
+        if (this._opencodePopup) {
+            this._opencodePopup.destroy();
+            this._opencodePopup = null;
+        }
+        if (this._opencodeMonitor) {
+            this._opencodeMonitor.destroy();
+            this._opencodeMonitor = null;
+        }
+        this._opencodeButton = null;
+        this._opencodeBar = null;
+        this._opencodePercentLabel = null;
+        this._opencodePercent = 0;
+        this._opencodeStatus = null;
 
         for (const [object, id] of this._signals)
             object.disconnect(id);
