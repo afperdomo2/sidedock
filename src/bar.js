@@ -8,23 +8,23 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {DockerMonitor, formatBytes} from './docker.js';
-import {DockerPopup} from './dockerPopup.js';
-import {MediaController} from './media.js';
-import {OpenCodeGoMonitor} from './opencodeGo.js';
-import {OpenCodeGoPopup} from './opencodeGoPopup.js';
-import {PortMonitor} from './ports.js';
-import {PortPopup} from './portsPopup.js';
-import {StatsMonitor, formatMemory} from './stats.js';
-import {StatsPopup} from './statsPopup.js';
-import {VolumeController, VOLUME_STEP} from './volume.js';
-import {WeatherMonitor} from './weather.js';
-import {WeatherPopup} from './weatherPopup.js';
+import {DockerMonitor, formatBytes} from './monitors/docker.js';
+import {DockerPopup} from './popups/dockerPopup.js';
+import {MediaController} from './monitors/media.js';
+import {OpenCodeGoMonitor} from './monitors/opencodeGo.js';
+import {OpenCodeGoPopup} from './popups/opencodeGoPopup.js';
+import {EXTENSION_DIR} from './paths.js';
+import {PortMonitor} from './monitors/ports.js';
+import {PortPopup} from './popups/portsPopup.js';
+import {StatsMonitor, formatMemory} from './monitors/stats.js';
+import {StatsPopup} from './popups/statsPopup.js';
+import {VolumeController, VOLUME_STEP} from './monitors/volume.js';
+import {WeatherMonitor} from './monitors/weather.js';
+import {WeatherPopup} from './popups/weatherPopup.js';
 
 const DEFAULT_MARGIN = 24;
 const INACTIVE_OPACITY = 96;
 const HANDLE_DOTS = '\u283f';
-const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
 const EQUALIZER_COLS = 5;
 const EQUALIZER_PIXEL = 2;

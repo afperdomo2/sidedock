@@ -7,14 +7,14 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {copyText} from './clipboard.js';
-import {formatBytes} from './docker.js';
+import {copyText} from '../clipboard.js';
+import {formatBytes} from '../monitors/docker.js';
+import {EXTENSION_DIR} from '../paths.js';
 
 const ROW_HEIGHT = 56;
 const GROUP_HEIGHT = 24;
 const MAX_LIST_HEIGHT = 302;
 const INFO_WIDTH = 196;
-const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
 function ellipsize(label) {
     label.clutter_text.ellipsize = Pango.EllipsizeMode.END;

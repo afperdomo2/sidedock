@@ -12,11 +12,27 @@ fi
 
 mkdir -p "$DEST/schemas" "$DEST/icons"
 
+# Remove legacy flat modules from previous installs (they now live in src/).
+for old in bar.js clipboard.js docker.js dockerPopup.js media.js \
+    opencodeGo.js opencodeGoPopup.js ports.js portsPopup.js searchEntry.js \
+    stats.js statsPopup.js volume.js weather.js weatherPopup.js; do
+    rm -f "$DEST/$old"
+done
+
 for file in "$SRC_DIR"/*.js "$SRC_DIR"/metadata.json "$SRC_DIR"/stylesheet.css; do
     if [[ -f "$file" ]]; then
         install -m 644 "$file" "$DEST/$(basename "$file")"
     fi
 done
+
+if [[ -d "$SRC_DIR/src" ]]; then
+    rm -rf "$DEST/src"
+    while IFS= read -r -d '' file; do
+        rel="${file#"$SRC_DIR/src/"}"
+        mkdir -p "$DEST/src/$(dirname "$rel")"
+        install -m 644 "$file" "$DEST/src/$rel"
+    done < <(find "$SRC_DIR/src" -type f -name '*.js' -print0)
+fi
 
 if [[ -d "$SRC_DIR/icons" ]]; then
     while IFS= read -r -d '' file; do
@@ -30,5 +46,5 @@ install -m 644 "$SRC_DIR/schemas/"*.xml "$DEST/schemas/"
 glib-compile-schemas "$DEST/schemas"
 
 echo "Rincón instalada en: $DEST"
-echo "Para probar en una sesión de desarrollo:"
+echo "Para probar con la sesión de desarrollo:"
 echo "  make dev"

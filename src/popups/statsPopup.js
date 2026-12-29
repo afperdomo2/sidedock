@@ -7,9 +7,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {formatMemory} from './stats.js';
+import {formatMemory} from '../monitors/stats.js';
+import {EXTENSION_DIR} from '../paths.js';
 
-const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 const CARD_WIDTH = 186;
 const BAR_WIDTH = 168;
 const BAR_HEIGHT = 6;

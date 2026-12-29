@@ -8,14 +8,14 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {copyText} from './clipboard.js';
-import {createSearchEntry} from './searchEntry.js';
+import {copyText} from '../clipboard.js';
+import {EXTENSION_DIR} from '../paths.js';
+import {createSearchEntry} from '../searchEntry.js';
 
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search' +
     '?name={query}&count=8&language=es&format=json';
 const SEARCH_DEBOUNCE_MS = 350;
 const HTTP_TIMEOUT_SECONDS = 10;
-const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
 function ellipsize(label) {
     label.clutter_text.ellipsize = Pango.EllipsizeMode.END;

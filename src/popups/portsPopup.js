@@ -7,7 +7,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {copyText} from './clipboard.js';
+import {copyText} from '../clipboard.js';
 
 const ROW_HEIGHT = 52;
 const MAX_LIST_HEIGHT = 302;

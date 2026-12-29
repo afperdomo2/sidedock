@@ -6,7 +6,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
+import {EXTENSION_DIR} from '../paths.js';
+
 const BAR_WIDTH = 344;
 const BAR_HEIGHT = 8;
 

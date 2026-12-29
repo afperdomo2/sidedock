@@ -336,23 +336,24 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 
 | Archivo | Responsabilidad |
 |---|---|
-| `extension.js` | Ciclo de vida `enable()` / `disable()`. |
-| `bar.js` | Actor de la barra, filas, arrastre, límites y GSettings. |
-| `media.js` | Cliente MPRIS por D-Bus: reproductores, metadatos y controles. |
-| `volume.js` | Volumen del sistema mediante Gvc. |
-| `stats.js` | Lectura asíncrona de CPU, memoria, swap y disco. |
-| `statsPopup.js` | Panel de consumos detallados al hacer clic en las estadísticas. |
-| `docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
-| `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
-| `ports.js` | Monitor asíncrono de puertos TCP en escucha con `ss` y kill seguro. |
-| `portsPopup.js` | Panel de puertos con filtros, apertura, kill y parada de Docker. |
-| `opencodeGo.js` | Monitor del consumo de OpenCode Go y lectura segura de la credencial. |
-| `opencodeGoPopup.js` | Panel con los límites de 5 horas, semanal y mensual. |
-| `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
-| `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
-| `searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
-| `clipboard.js` | Utilidad para copiar textos al portapapeles. |
-| `prefs.js` | Ventana de preferencias (bloques, perfiles, densidad, unidades, intervalos). |
+| `extension.js` | Ciclo de vida `enable()` / `disable()` (raíz, entrada de GNOME Shell). |
+| `prefs.js` | Ventana de preferencias (raíz, bloques, perfiles, densidad, unidades, intervalos). |
+| `src/bar.js` | Actor de la barra, filas, arrastre, límites, atajo y GSettings. |
+| `src/paths.js` | Resolución de la carpeta raíz de la extensión para iconos. |
+| `src/monitors/media.js` | Cliente MPRIS por D-Bus: reproductores, metadatos y controles. |
+| `src/monitors/volume.js` | Volumen del sistema mediante Gvc. |
+| `src/monitors/stats.js` | Lectura asíncrona de CPU, memoria, swap, disco, carga y procesos. |
+| `src/monitors/docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
+| `src/monitors/ports.js` | Monitor asíncrono de puertos TCP en escucha con `ss` y kill seguro. |
+| `src/monitors/opencodeGo.js` | Monitor del consumo de OpenCode Go y lectura segura de la credencial. |
+| `src/monitors/weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
+| `src/popups/statsPopup.js` | Panel de consumos detallados y procesos principales. |
+| `src/popups/dockerPopup.js` | Panel de contenedores con filtros, grupos, logs y acciones. |
+| `src/popups/portsPopup.js` | Panel de puertos con filtros, apertura, copia, kill y parada de Docker. |
+| `src/popups/opencodeGoPopup.js` | Panel con los límites de 5 horas, semanal, mensual e historial. |
+| `src/popups/weatherPopup.js` | Panel del clima, pronóstico, copia y ubicación. |
+| `src/searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
+| `src/clipboard.js` | Utilidad para copiar textos al portapapeles. |
 | `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker, OpenCode Go y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |

@@ -1,6 +1,6 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {RinconBar} from './bar.js';
+import {RinconBar} from './src/bar.js';
 
 export default class RinconExtension extends Extension {
     enable() {
