@@ -6,6 +6,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {formatTimer} from '../lib/format.js';
 import {EXTENSION_DIR} from '../paths.js';
 
 const PROGRESS_WIDTH = 340;
@@ -35,13 +36,6 @@ function localIcon(iconFile, size, styleClass) {
         style_class: styleClass,
         y_align: Clutter.ActorAlign.CENTER,
     });
-}
-
-function formatTime(totalSeconds) {
-    const seconds = Math.max(0, Math.ceil(totalSeconds ?? 0));
-    const minutes = Math.floor(seconds / 60);
-    const rest = seconds % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
 }
 
 /**
@@ -311,7 +305,7 @@ export class PomodoroPopup {
                 : 'sidedock-pomodoro-preset';
         });
 
-        this._timeLabel.text = formatTime(state.remainingSeconds);
+        this._timeLabel.text = formatTimer(state.remainingSeconds);
         this._progressState = {
             phase: state.phase,
             remainingSeconds: state.remainingSeconds,

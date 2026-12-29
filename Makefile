@@ -3,11 +3,14 @@ SCHEMA := org.gnome.shell.extensions.sidedock
 DEST ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/gnome-shell/extensions/$(UUID)
 DEVKIT_FLAGS ?= --wayland --mode=ubuntu
 
-.PHONY: help hooks install uninstall enable disable reload dev dev-stop logs schema check clean
+.PHONY: help hooks lint test coverage install uninstall enable disable reload dev dev-stop logs schema check clean
 
 help:
 	@echo "Sidedock — comandos disponibles:"
 	@echo "  make check       Valida sintaxis JS, metadata, esquema GSettings e instalador"
+	@echo "  make lint        Ejecuta ESLint sobre el código JavaScript"
+	@echo "  make test        Ejecuta los tests unitarios con node:test"
+	@echo "  make coverage    Ejecuta tests con cobertura (c8) y umbrales"
 	@echo "  make hooks       Activa el hook local de Conventional Commits"
 	@echo "  make install     Compila el esquema e instala la extensión"
 	@echo "  make dev         Instala y abre una sesión de desarrollo aislada (--devkit --wayland)"
@@ -24,13 +27,22 @@ hooks:
 	@git config core.hooksPath .githooks
 	@echo "Hook commit-msg activado (Conventional Commits)."
 
+lint:
+	@npm run lint
+
+test:
+	@npm test
+
+coverage:
+	@npm run test:coverage
+
 check:
 	@echo "Validando metadata.json…"
 	@python3 -m json.tool metadata.json >/dev/null
 	@echo "Validando esquema GSettings…"
 	@glib-compile-schemas --strict --dry-run schemas
 	@echo "Validando sintaxis de módulos JS…"
-	@set -e; find . -name '*.js' -not -path './.git/*' -exec sh -c 'for file do node --check --input-type=module < "$$file" || exit 1; done' _ {} +
+	@set -e; find . -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -not -path './coverage/*' -exec sh -c 'for file do node --check --input-type=module < "$$file" || exit 1; done' _ {} +
 	@echo "Validando sintaxis de install.sh…"
 	@bash -n install.sh
 	@echo "Probando instalación en directorio temporal…"

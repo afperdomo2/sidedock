@@ -1,29 +1,13 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {formatMemory} from '../lib/format.js';
+import {isProtectedProcess} from '../lib/processes.js';
+
 const UPDATE_INTERVAL_SECONDS = 2;
 const PROCESS_INTERVAL_SECONDS = 5;
-const GIB = 1024 ** 3;
-const MIB = 1024 ** 2;
 const PS_BIN = GLib.find_program_in_path('ps') ?? '/usr/bin/ps';
 const KILL_BIN = GLib.find_program_in_path('kill') ?? '/bin/kill';
-
-const PROTECTED_PROCESSES = new Set([
-    'systemd',
-    'systemd-resolve',
-    'systemd-timesyn',
-    'dbus-daemon',
-    'dbus-broker',
-    'pipewire',
-    'pipewire-pulse',
-    'wireplumber',
-    'xwayland',
-    'gnome-session-b',
-    'gnome-session-binary',
-    'gnome-shell',
-    'gdm',
-    'sshd',
-]);
 
 function readSelfPid() {
     try {
@@ -36,15 +20,6 @@ function readSelfPid() {
     } catch {
         return null;
     }
-}
-
-function isProtectedProcess(pid, name) {
-    if (!Number.isInteger(pid) || pid <= 1)
-        return true;
-    const lower = String(name ?? '').toLowerCase();
-    if (PROTECTED_PROCESSES.has(lower))
-        return true;
-    return lower.startsWith('gnome-shell') || lower.startsWith('gsd-');
 }
 
 /**
@@ -429,8 +404,3 @@ export class StatsMonitor {
     }
 }
 
-export function formatMemory(bytes) {
-    if (bytes >= GIB)
-        return `${(bytes / GIB).toFixed(1)} GB`;
-    return `${Math.round(bytes / MIB)} MB`;
-}

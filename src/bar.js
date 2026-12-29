@@ -8,7 +8,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {DockerMonitor, formatBytes} from './monitors/docker.js';
+import {DockerMonitor} from './monitors/docker.js';
+import {formatBytes, formatMemory, formatTimer} from './lib/format.js';
 import {DockerPopup} from './popups/dockerPopup.js';
 import {MediaController} from './monitors/media.js';
 import {OpenCodeGoMonitor} from './monitors/opencodeGo.js';
@@ -18,7 +19,7 @@ import {PomodoroMonitor} from './monitors/pomodoro.js';
 import {PomodoroPopup} from './popups/pomodoroPopup.js';
 import {PortMonitor} from './monitors/ports.js';
 import {PortPopup} from './popups/portsPopup.js';
-import {StatsMonitor, formatMemory} from './monitors/stats.js';
+import {StatsMonitor} from './monitors/stats.js';
 import {StatsPopup} from './popups/statsPopup.js';
 import {VolumeController, VOLUME_STEP} from './monitors/volume.js';
 import {WeatherMonitor} from './monitors/weather.js';
@@ -56,13 +57,6 @@ function localIcon(iconFile, size, styleClass) {
         icon_size: size,
         style_class: styleClass,
     });
-}
-
-function formatTimer(totalSeconds) {
-    const seconds = Math.max(0, Math.ceil(totalSeconds ?? 0));
-    const minutes = Math.floor(seconds / 60);
-    const rest = seconds % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
 }
 
 function roundedRect(cr, x, y, width, height, radius) {

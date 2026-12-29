@@ -8,7 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {copyText} from '../clipboard.js';
-import {formatBytes} from '../monitors/docker.js';
+import {formatBytes} from '../lib/format.js';
 import {EXTENSION_DIR} from '../paths.js';
 
 const ROW_HEIGHT = 56;

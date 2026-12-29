@@ -124,7 +124,7 @@ export class MediaController {
         if (this._destroyed)
             return;
 
-        const [name, oldOwner, newOwner] = params.deepUnpack();
+        const [name, _oldOwner, newOwner] = params.deepUnpack();
         if (!name.startsWith(MPRIS_PREFIX))
             return;
 

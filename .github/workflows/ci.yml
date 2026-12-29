@@ -26,14 +26,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
 
       - name: Instalar herramientas del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y libglib2.0-bin
+          sudo apt-get install -y libglib2.0-bin shellcheck
+
+      - name: Instalar dependencias de desarrollo
+        run: npm ci --no-audit --no-fund
 
       - name: Checks del repositorio
         run: make check
+
+      - name: Lint de JavaScript
+        run: npm run lint
+
+      - name: Validar install.sh con ShellCheck
+        run: shellcheck install.sh
 
       - name: Verificar que no haya secretos trackeados
         run: |
@@ -46,3 +56,40 @@ jobs:
             exit 1
           fi
           echo "Sin secretos evidentes en archivos trackeados"
+
+  test:
+    name: Tests y cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependencias de desarrollo
+        run: npm ci --no-audit --no-fund
+
+      - name: Ejecutar tests con cobertura
+        run: |
+          set -o pipefail
+          npm run test:coverage | tee coverage-output.txt
+          {
+            echo '### Cobertura de `src/lib/`'
+            echo '```'
+            tail -n 20 coverage-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            coverage/lcov.info
+            coverage/lcov-report
+          if-no-files-found: warn

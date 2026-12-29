@@ -1,8 +1,8 @@
 # 🪟 Sidedock
 
-[![CI](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/afperdomo2/sidedock?display_name=tag&sort=semver)](https://github.com/afperdomo2/sidedock/releases)
-[![Cobertura](https://img.shields.io/badge/cobertura-N%2FA-lightgrey)](CONTRIBUTING.md)
+[![CI](https://github.com/afperdomo2/rincon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afperdomo2/rincon/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/afperdomo2/rincon?display_name=tag&sort=semver)](https://github.com/afperdomo2/rincon/releases)
+[![Cobertura](https://img.shields.io/badge/cobertura-src%2Flib_%E2%89%A590%25-brightgreen)](CONTRIBUTING.md)
 [![Licencia](https://img.shields.io/badge/licencia-por%20definir-orange)](#-licencia)
 
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra
@@ -224,7 +224,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/sidedock@felipe/sche
 ## 📋 Requisitos
 
 - Ubuntu 26.04 con GNOME Shell 50 en Wayland.
-- GJS con módulos ES (sin dependencias externas).
+- GJS con módulos ES (sin dependencias externas en runtime).
+- Para desarrollo, lint y tests: Node.js 22+ y npm (ESLint y c8; no se copian
+  a la extensión instalada).
 - Opcional para OpenCode Go: el CLI `opencode` con la cuenta conectada
   (`opencode auth export` la lee) o la variable de entorno `OPENCODE_API_KEY`.
 - Para la sesión de pruebas: `mutter-dev-bin` y
@@ -251,8 +253,13 @@ Wayland; en la sesión de desarrollo (`make dev`) aparece directamente.
 ## 🛠️ Comandos con Make
 
 ```bash
+npm ci          # instala ESLint y c8 para lint/tests (solo desarrollo)
 make            # muestra la ayuda
+make hooks      # activa el hook local de Conventional Commits
 make check      # valida sintaxis JS, metadata, esquema GSettings e instalador
+make lint       # ESLint sobre todo el código JavaScript
+make test       # tests unitarios con node:test
+make coverage   # tests con cobertura de src/lib y umbrales
 make install    # compila el esquema e instala la extensión
 make dev        # instala y abre la sesión de desarrollo aislada con la extensión habilitada
 make dev-stop   # cierra la sesión de desarrollo abierta
@@ -266,6 +273,26 @@ make clean      # elimina artefactos de compilación del repositorio
 ```
 
 ## 🧪 Desarrollo y pruebas
+
+### 🧹 Lint y tests unitarios
+
+```bash
+npm ci
+npm run lint
+npm test
+npm run test:coverage
+```
+
+- **ESLint 10** valida todo el JavaScript con los globals de GJS (`global`,
+  `console`, `TextDecoder`, `TextEncoder`, `logError`).
+- Los **tests unitarios** usan `node:test` y cubren la lógica pura de `src/lib/`
+  (formatos, parseo de `ss`, traducción de estados Docker, clima, OpenCode Go,
+  Pomodoro y procesos protegidos). Se ejecutan tanto en Node como en GJS porque
+  esos módulos no importan `gi://`.
+- **Cobertura**: `npm run test:coverage` usa `c8`, mide solo `src/lib/**` y exige
+  ≥90 % en líneas, funciones y sentencias, y ≥85 % en ramas.
+- La interfaz `St`/`Clutter`, D-Bus y los paneles se siguen verificando a mano en
+  la sesión de desarrollo; no se testean en CI porque requieren GNOME Shell real.
 
 ### 🧰 Sesión de desarrollo aislada
 
@@ -435,6 +462,9 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
 | `src/popups/pomodoroPopup.js` | Panel de Pomodoro con modos, cuenta atrás y controles. |
 | `src/searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
 | `src/clipboard.js` | Utilidad para copiar textos al portapapeles. |
+| `src/lib/` | Lógica pura sin `gi://` (formatos, parseo, traducciones, procesos, OpenCode, Pomodoro); compartida por GJS y los tests. |
+| `tests/` | Tests unitarios con `node:test` para `src/lib/`. |
+| `package.json` / `package-lock.json` / `eslint.config.js` | Tooling de desarrollo: scripts de lint/tests/cobertura y configuración de ESLint. |
 | `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker, OpenCode Go y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
@@ -444,7 +474,7 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
 | `CONTRIBUTING.md` | Cómo contribuir, pruebas locales y proceso de revisión. |
 | `RUNBOOK.md` | Diagnóstico, recuperación y rollback ante fallos. |
 | `docs/` | Diagrama de arquitectura (HTML/PNG) y contexto para agentes de IA. |
-| `.github/workflows/ci.yml` | CI de GitHub Actions para la rama `main`. |
+| `.github/workflows/ci.yml` | CI de GitHub Actions para la rama `main`: validación, ESLint, ShellCheck, tests y cobertura. |
 | `.github/workflows/release.yml` / `.releaserc.json` | Release automática con semantic-release al hacer `push` a `main`. |
 
 ## 📚 Documentación
@@ -501,10 +531,11 @@ GitHub Release con las notas. La versión instalada se deriva del último tag.
 ## 🤝 Contribuir
 
 Las contribuciones se envían contra `main`. Antes de abrir un PR ejecuta
-`make check`, prueba el cambio en `make dev` y revisa
-[`CONTRIBUTING.md`](CONTRIBUTING.md). La CI de `.github/workflows/ci.yml`
-valida sintaxis JS, `metadata.json`, el esquema GSettings, `install.sh`, una
-instalación temporal y la ausencia de secretos evidentes.
+`make check`, `make lint`, `make test` (o `npm run test:coverage`), prueba el
+cambio en `make dev` y revisa [`CONTRIBUTING.md`](CONTRIBUTING.md). La CI de
+`.github/workflows/ci.yml` valida sintaxis JS, `metadata.json`, el esquema
+GSettings, `install.sh`, ShellCheck, ESLint, tests con cobertura sobre
+`src/lib/`, una instalación temporal y la ausencia de secretos evidentes.
 
 ## 📄 Licencia
 

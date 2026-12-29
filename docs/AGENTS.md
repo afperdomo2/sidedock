@@ -29,15 +29,25 @@ correspondiente a tu tarea.
   Docker, puertos, OpenCode Go, clima). Todos limpian recursos en `destroy()`.
 - `src/popups/*.js`: paneles `St`/`PopupMenu`; exponen `toggle()`,
   `setState()` y `destroy()`.
+- `src/lib/*.js`: lógica pura sin imports `gi://` (formatos, parseo `ss`,
+  Docker, clima, OpenCode, Pomodoro y procesos protegidos); la usan los
+  monitores y los tests.
+- `tests/*.test.js`: tests unitarios con `node:test` sobre `src/lib/`.
 - `schemas/org.gnome.shell.extensions.sidedock.gschema.xml`: claves GSettings.
 - `stylesheet.css` e `icons/`: estilos e iconos SVG propios.
 - `Makefile` / `install.sh`: instalación local y sesión de desarrollo aislada.
+- `package.json` / `eslint.config.js`: tooling de desarrollo (ESLint, c8); no se
+  copia a la extensión instalada.
 
 ## ⚙️ Comandos útiles
 
 ```bash
+npm ci          # instala dependencias de desarrollo (ESLint y c8)
 make hooks      # activa el hook local de Conventional Commits
 make check      # valida sintaxis JS, metadata.json, esquema GSettings e install.sh
+make lint       # ESLint sobre todo el JS
+make test       # tests unitarios con node:test
+make coverage   # tests + cobertura de src/lib con umbrales
 make schema     # compila solo el esquema GSettings
 make install    # compila e instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
 make dev        # instala y abre GNOME Shell de desarrollo aislado con la extensión
@@ -54,7 +64,9 @@ make reload     # recarga estilos/estado (NO recarga cambios de JS)
 2. **Limpiar recursos**: todo temporizador, señal, subproceso, proxy D-Bus y
    actor debe liberarse en `destroy()`; comprobar `_destroyed` antes de notificar.
 3. **GJS con módulos ES** (`import ... from 'gi://...'`), sin dependencias
-   externas ni `npm`/`pip`.
+   externas en runtime ni `npm`/`pip` instalados con la extensión. La lógica
+   pura reutilizable va en `src/lib/` **sin imports `gi://`** para poder
+   testearla con Node.
 4. **Configuración en GSettings**: no hardcodear preferencias; añadir claves al
    esquema y, si aplica, a `prefs.js` y `src/bar.js`.
 5. **Credenciales solo en memoria**: nunca escribir tokens en GSettings, caché,
@@ -70,7 +82,7 @@ make reload     # recarga estilos/estado (NO recarga cambios de JS)
 
 ## 🔍 Antes de commitear
 
-- Ejecutar `make check`.
+- Ejecutar `make check`, `make lint` y `make test` (o `make coverage`).
 - Revisar `git status` y `git diff --cached`; buscar patrones sensibles:
 
   ```bash
@@ -89,11 +101,13 @@ make reload     # recarga estilos/estado (NO recarga cambios de JS)
 ## 🚦 CI y contribución
 
 El workflow de CI (`.github/workflows/ci.yml`) se ejecuta para la rama `main`
-(push, pull request y ejecución manual) y valida sintaxis JS, `metadata.json`,
-el esquema GSettings, `install.sh`, una instalación de prueba en un directorio
-temporal y la ausencia de archivos de secretos trackeados. No hay tests
-unitarios ni cobertura automática todavía; la verificación funcional se hace en
-la sesión de desarrollo (`make dev`).
+(push, pull request y ejecución manual). El job `validate` ejecuta
+`make check`, `npm run lint`, `shellcheck install.sh`, `npm ci` y la ausencia
+de archivos/patrones de secretos. El job `test` ejecuta
+`npm run test:coverage` (c8 sobre `src/lib/**` con umbrales ≥90 % líneas/
+funciones/sentencias y ≥85 % ramas), publica el resumen en el job y sube el
+reporte lcov como artifact. La interfaz GNOME Shell se sigue verificando
+manualmente en `make dev`.
 
 Para detalles completos del proceso, consulta
 [`../CONTRIBUTING.md`](../CONTRIBUTING.md).

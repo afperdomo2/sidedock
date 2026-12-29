@@ -1,7 +1,7 @@
 # 🏗️ Arquitectura de Sidedock
 
 Sidedock es una extensión de GNOME Shell 50 escrita en GJS (módulos ES) para
-Ubuntu en Wayland. No tiene dependencias externas de npm, pip ni binarios
+Ubuntu en Wayland. En runtime no tiene dependencias externas de npm, pip ni binarios
 propios: todo el código vive en el repositorio y usa las bibliotecas que ya
 ofrece GNOME (`Clutter`, `St`, `Shell`, `Meta`, `Gio`, `GLib`, `Soup`, `Gvc`,
 `Gtk`, `Adw`).
@@ -80,6 +80,14 @@ ocultarse cuando hay una ventana en pantalla completa.
 | `src/paths.js` | Calcula `EXTENSION_DIR` a partir de `import.meta.url` para resolver iconos locales. |
 | `src/clipboard.js` | Utilidad mínima para copiar texto con `St.Clipboard`. |
 | `src/searchEntry.js` | Campo de búsqueda reutilizable con lupa, botón de limpiar y callbacks. |
+| `src/lib/format.js` | Formateo puro de bytes, memoria y temporizadores (`mm:ss`). |
+| `src/lib/ports.js` | Parseo puro de `ss -ltnpH`, direcciones de escucha y puertos conocidos. |
+| `src/lib/docker.js` | Traducción de estados/duraciones Docker, desglose de disco, logs y memoria pura. |
+| `src/lib/weather.js` | Mapeo puro de códigos WMO a descripción e icono. |
+| `src/lib/opencode.js` | Parseo de medidores, credencial CLI, historial saneado y errores de uso. |
+| `src/lib/pomodoro.js` | Fases, cadencia de descanso largo y límites de presets Pomodoro. |
+| `src/lib/processes.js` | Reglas compartidas de procesos protegidos para Consumos y Puertos. |
+| `tests/*.test.js` | Tests unitarios con `node:test` sobre `src/lib/` (se ejecutan con Node, sin GNOME Shell). |
 | `src/monitors/media.js` | Cliente MPRIS por D-Bus de sesión: detecta reproductores, sigue metadatos/estado y envía play/pausa, anterior/siguiente, búsqueda y posición. |
 | `src/monitors/volume.js` | Volumen del sistema con `Gvc.MixerControl` (mismo mezclador que GNOME Shell): sink por defecto, mute, pasos del 5 %. |
 | `src/monitors/stats.js` | Lecturas asíncronas de `/proc/stat`, `/proc/meminfo`, `/proc/loadavg`, uso de disco y procesos vía `ps`; kill protegido. |
@@ -228,6 +236,23 @@ activa.
    `_profileAllows()` y tooltips.
 5. Añadir iconos SVG a `icons/`, estilos a `stylesheet.css` y la documentación
    en `README.md`, `ARCHITECTURE.md` y el diagrama de `docs/architecture/`.
+
+## 🧪 Pruebas y calidad
+
+- **Lógica pura en `src/lib/`**: los monitores y paneles importan helpers sin
+  dependencias de `gi://`, de modo que el mismo código se ejecuta dentro de GJS
+  y en Node durante los tests.
+- **Tests unitarios**: `tests/*.test.js` usan `node:test` y `node:assert/strict`.
+  Cubren formatos, parseo de `ss`, estados Docker, códigos de clima, OpenCode
+  Go, Pomodoro y procesos protegidos.
+- **Cobertura**: `npm run test:coverage` usa `c8` sobre `src/lib/**` con
+  umbrales de 90 % en líneas/funciones/sentencias y 85 % en ramas; genera
+  `coverage/lcov.info` y `coverage/lcov-report`.
+- **Lint**: `npm run lint` ejecuta ESLint 10 con flat config y globals de GJS.
+- **CI**: `.github/workflows/ci.yml` ejecuta `validate` (`make check`, ESLint,
+  ShellCheck y escaneo de secretos) y `test` (tests + cobertura + artifact) en
+  `push`/`pull_request` a `main`. La UI y las integraciones reales con GNOME
+  Shell, D-Bus, Docker o red se validan manualmente con `make dev`.
 
 ## 📚 Documentación relacionada
 

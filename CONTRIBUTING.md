@@ -32,26 +32,32 @@ Requisitos:
 
 - Ubuntu 26.04 con GNOME Shell 50 en Wayland (o la versión de GNOME Shell que
   declare `metadata.json`).
-- GJS con módulos ES; sin dependencias externas de npm/pip.
-- `glib-compile-schemas` (`libglib2.0-bin`), `make`, `python3` y Node.js
-  (solo para validar la sintaxis de los módulos en `make check`).
+- GJS con módulos ES; la extensión en runtime no tiene dependencias de npm/pip.
+- `glib-compile-schemas` (`libglib2.0-bin`), `make`, `python3` y Node.js 22+
+  con npm para validar sintaxis, ejecutar ESLint y los tests unitarios.
+- Opcional en local: `shellcheck` para validar `install.sh` (se ejecuta en CI).
 - Para la sesión de pruebas: `mutter-dev-bin` y
   `gnome-shell-extension-manager`.
 
 ```bash
-sudo apt install gnome-shell-extension-manager mutter-dev-bin libglib2.0-bin
+sudo apt install gnome-shell-extension-manager mutter-dev-bin libglib2.0-bin shellcheck
 gnome-shell --version
 ```
 
-No hay que instalar paquetes del proyecto: la extensión usa exclusivamente las
-bibliotecas de GNOME (`St`, `Clutter`, `Shell`, `Meta`, `Gio`, `GLib`, `Soup`,
-`Gvc`, `Gtk`, `Adw`).
+La extensión instalada usa exclusivamente las bibliotecas de GNOME (`St`,
+`Clutter`, `Shell`, `Meta`, `Gio`, `GLib`, `Soup`, `Gvc`, `Gtk`, `Adw`).
+`package.json` y `node_modules` son solo tooling de desarrollo/CI y no se copian
+al directorio de la extensión instalada.
 
 ## 🧪 Probar en local
 
 ```bash
+npm ci          # instala dependencias de desarrollo (ESLint y c8)
 make hooks      # activa el hook local de Conventional Commits
 make check      # validaciones rápidas (ver abajo)
+make lint       # ESLint sobre todo el JS
+make test       # tests unitarios con node:test
+make coverage   # tests + cobertura de src/lib con umbrales
 make schema     # compila el esquema GSettings
 make install    # instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
 make dev        # sesión de desarrollo aislada con la extensión habilitada
@@ -79,9 +85,18 @@ make logs       # logs [sidedock] y errores JS de la sesión real
 4. `bash -n install.sh`.
 5. Instalación de prueba en un directorio temporal con `XDG_DATA_HOME`.
 
+Además, en CI y en local:
+
+- `make lint` ejecuta ESLint con la configuración plana de `eslint.config.js`
+  (globals de GJS incluidos como `global`, `console`, `TextDecoder`, etc.).
+- `make test` ejecuta los tests de `tests/*.test.js` con `node:test`.
+- `make coverage` ejecuta lo mismo con `c8`, mide únicamente `src/lib/**` y
+  aplica umbrales.
+
 ## ✅ Estilo y buenas prácticas
 
-- **Sin dependencias externas**: GJS con módulos ES (`import ... from 'gi://...'`).
+- **Sin dependencias externas en runtime**: GJS con módulos ES (`import ... from 'gi://...'`).
+  Las dependencias de `devDependencies` (ESLint/c8) solo se usan en desarrollo y CI.
 - **No bloquear el hilo de GNOME Shell**: usa APIs asíncronas (`Gio`, `Soup`,
   `Gio.Subprocess`) con `Gio.Cancellable` y temporizadores `GLib`. Nada de
   lecturas, red o subprocesos síncronos en la interfaz.
@@ -96,36 +111,44 @@ make logs       # logs [sidedock] y errores JS de la sesión real
   las listas de protección existentes.
 - **Interfaz en español** y estilos en `stylesheet.css` usando las clases y
   tokens existentes.
-- **Módulos**: coloca monitores en `src/monitors/` y paneles en `src/popups/`;
-  sigue el patrón `constructor(...)`, `state`, callbacks de cambio, `toggle()`,
-  `setState()` y `destroy()`. Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para
-  el checklist de un bloque nuevo.
+- **Módulos**: coloca monitores en `src/monitors/`, paneles en `src/popups/` y
+  lógica pura reutilizable (sin imports `gi://`) en `src/lib/`. Sigue el patrón
+  `constructor(...)`, `state`, callbacks de cambio, `toggle()`, `setState()` y
+  `destroy()`. Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para el checklist de
+  un bloque nuevo.
 - Los comentarios del código pueden estar en inglés o español; mantén el estilo
   del archivo que edites.
 
 ## 🧪 Pruebas y cobertura
 
-- No hay todavía una suite de tests unitarios ni medición automática de
-  cobertura; el badge de cobertura indica `N/A` de forma honesta.
-- La verificación automática actual es la de `make check` y el smoke test de
-  instalación, ejecutados por el workflow de CI.
-- La verificación funcional es manual en `make dev` (o en la sesión real con
-  `make install` y reinicio de sesión). Si una aportación añade lógica pura que
-  pueda probarse sin GNOME Shell, es bienvenida una propuesta de tests y
-  cobertura junto con el cambio de CI.
+- Los tests unitarios usan el runner nativo de Node (`node:test` +
+  `node:assert/strict`) y viven en `tests/*.test.js`.
+- Cubren la lógica pura extraída a `src/lib/` (`format`, `processes`, `ports`,
+  `docker`, `weather`, `opencode` y `pomodoro`), que no importa `gi://` y por
+  tanto se ejecuta igual en GJS y en Node. Los monitores y paneles consumen esos
+  helpers.
+- `npm run test:coverage` usa `c8`, mide solo `src/lib/**` y exige umbrales
+  mínimos: 90 % en líneas, funciones y sentencias, y 85 % en ramas. El badge de
+  cobertura indica `src/lib ≥90 %`.
+- La interfaz `St`/`Clutter`, los monitores con GLib/D-Bus y los paneles no se
+  testean en CI porque requieren una sesión GNOME Shell/Wayland real; esa
+  verificación sigue siendo manual en `make dev` (o en la sesión real).
 - No marques como cubierto algo que solo se ha probado a mano: indica en el PR
-  qué probaste y cómo.
+  qué probaste y cómo. Si añades lógica pura nueva, colócala en `src/lib/` y
+  añade sus tests en el mismo cambio.
 
 ## 🔄 Integración continua
 
 El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta
 en `push` a `main`, en pull requests hacia `main` y de forma manual
-(`workflow_dispatch`). Sus pasos son:
+(`workflow_dispatch`). Tiene dos jobs en paralelo:
 
-- `make check` (validaciones de esquema, JSON, sintaxis JS, `install.sh` e
-  instalación temporal).
-- Comprobación de que no haya archivos de entorno/claves trackeados ni patrones
-  evidentes de secretos.
+- **`validate`**: `npm ci`, `make check` (validaciones de esquema, JSON,
+  sintaxis JS, `install.sh` e instalación temporal), `npm run lint`,
+  `shellcheck install.sh` y comprobación de archivos/patrones de secretos.
+- **`test`**: `npm ci` y `npm run test:coverage`; publica el resumen de
+  cobertura en el resumen del job y sube `coverage/lcov.info` y
+  `coverage/lcov-report` como artifact.
 
 La CI debe estar en verde antes de integrar. No hay despliegue automático:
 instalar o publicar la extensión es un paso manual.

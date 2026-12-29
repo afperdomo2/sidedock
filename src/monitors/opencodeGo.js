@@ -2,29 +2,21 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup';
 
+import {
+    emptyMeters,
+    parseAuthExport,
+    parseMeter,
+    recordHistoryPoint,
+    sanitizeHistory,
+    usageErrorCode,
+} from '../lib/opencode.js';
+
 const USAGE_URL = 'https://opencode.ai/inference/go/v1/usage';
 const REFRESH_INTERVAL_SECONDS = 5 * 60;
 const HTTP_TIMEOUT_SECONDS = 10;
 const CLI_TIMEOUT_SECONDS = 8;
 const CLI_FLAGS = Gio.SubprocessFlags.STDOUT_PIPE |
     Gio.SubprocessFlags.STDERR_SILENCE;
-
-function emptyMeters() {
-    return {rolling: null, weekly: null, monthly: null};
-}
-
-function parseMeter(raw) {
-    if (!raw || typeof raw !== 'object')
-        return null;
-    const percent = Number(raw.percent);
-    if (!Number.isFinite(percent))
-        return null;
-    return {
-        status: typeof raw.status === 'string' ? raw.status : 'ok',
-        percent: Math.min(100, Math.max(0, percent)),
-        resetsAt: typeof raw.resetsAt === 'string' ? raw.resetsAt : null,
-    };
-}
 
 function historyPath() {
     return GLib.build_filenamev([
@@ -38,16 +30,7 @@ function readHistory() {
         if (!ok)
             return [];
         const parsed = JSON.parse(new TextDecoder().decode(bytes));
-        if (!Array.isArray(parsed))
-            return [];
-        return parsed
-            .filter(item => item && typeof item.at === 'number' &&
-                typeof item.percent === 'number' && Number.isFinite(item.percent))
-            .slice(-96)
-            .map(item => ({
-                at: item.at,
-                percent: Math.min(100, Math.max(0, item.percent)),
-            }));
+        return sanitizeHistory(parsed);
     } catch {
         return [];
     }
@@ -197,15 +180,7 @@ export class OpenCodeGoMonitor {
                         resolve(null);
                         return;
                     }
-                    const data = JSON.parse(stdout ?? '[]');
-                    const entries = Array.isArray(data) ? data : [];
-                    const entry = entries.find(item =>
-                        item && item.active !== false &&
-                        item.integrationID === 'opencode-go' &&
-                        item.value && item.value.type === 'key' &&
-                        typeof item.value.key === 'string' &&
-                        item.value.key.trim());
-                    resolve(entry ? entry.value.key.trim() : null);
+                    resolve(parseAuthExport(stdout));
                 } catch {
                     resolve(null);
                 }
@@ -312,15 +287,9 @@ export class OpenCodeGoMonitor {
                     return;
                 const now = Date.now();
                 const monthlyPercent = meters.monthly ? meters.monthly.percent : null;
-                if (monthlyPercent !== null) {
-                    const last = this._history[this._history.length - 1];
-                    if (!last || now - last.at >= 60000 ||
-                        last.percent !== monthlyPercent) {
-                        this._history.push({at: now, percent: monthlyPercent});
-                        if (this._history.length > 96)
-                            this._history.splice(0, this._history.length - 96);
-                        writeHistory(this._history);
-                    }
+                if (monthlyPercent !== null &&
+                    recordHistoryPoint(this._history, monthlyPercent, now)) {
+                    writeHistory(this._history);
                 }
                 this._state = {
                     available: true,
@@ -333,22 +302,9 @@ export class OpenCodeGoMonitor {
                 if (this._destroyed)
                     return;
                 const status = Number(err?.status) || 0;
-                let error = 'network';
-                if (status === 401)
-                    error = 'unauthorized';
-                else if (status === 403)
-                    error = 'forbidden';
-                else if (status === 429)
-                    error = 'http-429';
-                else if (status >= 500)
-                    error = 'server';
-                else if (status >= 400)
-                    error = 'http';
-                else if (err?.code === 'invalid-response')
-                    error = 'invalid-response';
                 if (status === 401 || status === 403)
                     this._apiKey = null;
-                this._setError(error);
+                this._setError(usageErrorCode(err));
             }
         } finally {
             this._refreshing = false;

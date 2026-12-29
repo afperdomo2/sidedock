@@ -1,5 +1,11 @@
 import GLib from 'gi://GLib';
 
+import {
+    clampPresetMinutes,
+    isPomodoroPhase,
+    phaseAfterWork,
+} from '../lib/pomodoro.js';
+
 const TICK_MS = 250;
 
 function durationMinutes(settings, key, fallback) {
@@ -133,7 +139,7 @@ export class PomodoroMonitor {
         this._ensureDay();
         if (this._phase === 'work') {
             this._completed += 1;
-            const long = this._completed % this._longEvery() === 0;
+            const long = phaseAfterWork(this._completed, this._longEvery()) === 'long';
             this._phase = long ? 'long' : 'short';
             this._total = this._duration(this._phase);
             this._remaining = this._total;
@@ -189,7 +195,7 @@ export class PomodoroMonitor {
     }
 
     selectPhase(phase) {
-        if (this._destroyed || !['work', 'short', 'long'].includes(phase))
+        if (this._destroyed || !isPomodoroPhase(phase))
             return;
         this._phase = phase;
         this._total = this._duration(phase);
@@ -231,18 +237,14 @@ export class PomodoroMonitor {
     }
 
     setPhasePreset(phase, minutes) {
-        if (this._destroyed || !['work', 'short', 'long'].includes(phase))
+        if (this._destroyed || !isPomodoroPhase(phase))
             return;
         const keys = {
             work: 'pomodoro-work-min',
             short: 'pomodoro-short-min',
             long: 'pomodoro-long-min',
         };
-        const maxValues = {work: 120, short: 60, long: 120};
-        const fallback = {work: 25, short: 5, long: 15};
-        const value = Math.min(maxValues[phase],
-            Math.max(1, Math.round(Number(minutes) || fallback[phase])));
-        this._settings.set_int(keys[phase], value);
+        this._settings.set_int(keys[phase], clampPresetMinutes(phase, minutes));
         this.selectPhase(phase);
     }
 
