@@ -1,7 +1,7 @@
 # 🪟 Sidedock
 
-[![CI](https://github.com/afperdomo2/rincon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afperdomo2/rincon/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/afperdomo2/rincon?display_name=tag&sort=semver)](https://github.com/afperdomo2/rincon/releases)
+[![CI](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/afperdomo2/sidedock?display_name=tag&sort=semver)](https://github.com/afperdomo2/sidedock/releases)
 [![Cobertura](https://img.shields.io/badge/cobertura-src%2Flib_%E2%89%A590%25-brightgreen)](CONTRIBUTING.md)
 [![Licencia](https://img.shields.io/badge/licencia-por%20definir-orange)](#-licencia)
 
