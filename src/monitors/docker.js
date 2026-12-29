@@ -559,7 +559,7 @@ export class DockerMonitor {
             await action.call(this._client, id);
         } catch (e) {
             if (!this._destroyed)
-                console.warn(`[rincon] Docker action failed: ${e.message}`);
+                console.warn(`[sidedock] Docker action failed: ${e.message}`);
         } finally {
             if (!this._destroyed)
                 await this.refresh();

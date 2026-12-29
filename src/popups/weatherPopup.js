@@ -64,7 +64,7 @@ export class WeatherPopup {
         this._session.set_timeout(HTTP_TIMEOUT_SECONDS);
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
-        this._menu.box.add_style_class_name('rincon-weather-menu');
+        this._menu.box.add_style_class_name('sidedock-weather-menu');
         Main.uiGroup.add_child(this._menu.actor);
         this._menu.actor.hide();
 
@@ -73,35 +73,35 @@ export class WeatherPopup {
 
         this._content = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-weather-popup',
+            style_class: 'sidedock-weather-popup',
             visible: true,
         });
         this._menu.box.add_child(this._content);
 
         const header = new St.BoxLayout({
-            style_class: 'rincon-weather-header',
+            style_class: 'sidedock-weather-header',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._currentIcon = localIcon('weather/cloudy.svg', 34, 'rincon-weather-popup-icon');
+        this._currentIcon = localIcon('weather/cloudy.svg', 34, 'sidedock-weather-popup-icon');
         header.add_child(this._currentIcon);
         const headerText = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-weather-header-text',
+            style_class: 'sidedock-weather-header-text',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
         const currentRow = new St.BoxLayout({
-            style_class: 'rincon-weather-current-row',
+            style_class: 'sidedock-weather-current-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._currentTemp = new St.Label({
             text: '--°',
-            style_class: 'rincon-weather-current-temp',
+            style_class: 'sidedock-weather-current-temp',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._currentDesc = new St.Label({
             text: 'Clima --',
-            style_class: 'rincon-weather-current-desc',
+            style_class: 'sidedock-weather-current-desc',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -111,24 +111,24 @@ export class WeatherPopup {
         headerText.add_child(currentRow);
         this._currentPlace = new St.Label({
             text: 'Automática (IP)',
-            style_class: 'rincon-weather-current-place',
+            style_class: 'sidedock-weather-current-place',
             x_expand: true,
         });
         ellipsize(this._currentPlace);
         headerText.add_child(this._currentPlace);
         this._updatedLabel = new St.Label({
             text: '',
-            style_class: 'rincon-weather-updated',
+            style_class: 'sidedock-weather-updated',
         });
         headerText.add_child(this._updatedLabel);
         header.add_child(headerText);
 
         const actions = new St.BoxLayout({
-            style_class: 'rincon-weather-actions',
+            style_class: 'sidedock-weather-actions',
             y_align: Clutter.ActorAlign.START,
         });
         const copyButton = new St.Button({
-            style_class: 'rincon-weather-action',
+            style_class: 'sidedock-weather-action',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -136,13 +136,13 @@ export class WeatherPopup {
             child: new St.Icon({
                 icon_name: 'edit-copy-symbolic',
                 icon_size: 14,
-                style_class: 'rincon-weather-action-icon',
+                style_class: 'sidedock-weather-action-icon',
             }),
         });
         copyButton.connect('clicked', () => this._copyCurrent());
         actions.add_child(copyButton);
         const refreshButton = new St.Button({
-            style_class: 'rincon-weather-action',
+            style_class: 'sidedock-weather-action',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -150,7 +150,7 @@ export class WeatherPopup {
             child: new St.Icon({
                 icon_name: 'view-refresh-symbolic',
                 icon_size: 14,
-                style_class: 'rincon-weather-action-icon',
+                style_class: 'sidedock-weather-action-icon',
             }),
         });
         refreshButton.connect('clicked', () => this._requestRefresh());
@@ -160,7 +160,7 @@ export class WeatherPopup {
 
         this._statusLabel = new St.Label({
             text: '',
-            style_class: 'rincon-weather-status',
+            style_class: 'sidedock-weather-status',
             visible: false,
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
@@ -170,7 +170,7 @@ export class WeatherPopup {
 
         this._metrics = {};
         const metricsBox = new St.BoxLayout({
-            style_class: 'rincon-weather-metrics',
+            style_class: 'sidedock-weather-metrics',
         });
         this._addMetric(metricsBox, 'apparent', 'Sensación');
         this._addMetric(metricsBox, 'humidity', 'Humedad');
@@ -178,14 +178,14 @@ export class WeatherPopup {
         this._content.add_child(metricsBox);
         this._forecastLabel = new St.Label({
             text: '',
-            style_class: 'rincon-weather-forecast',
+            style_class: 'sidedock-weather-forecast',
             visible: false,
         });
         this._content.add_child(this._forecastLabel);
 
         this._content.add_child(new St.Label({
             text: 'Ubicación',
-            style_class: 'rincon-weather-section-title',
+            style_class: 'sidedock-weather-section-title',
         }));
 
         this._entry = createSearchEntry({
@@ -197,7 +197,7 @@ export class WeatherPopup {
 
         this._hintLabel = new St.Label({
             text: 'Escribe al menos 2 letras para buscar.',
-            style_class: 'rincon-weather-hint',
+            style_class: 'sidedock-weather-hint',
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
@@ -206,14 +206,14 @@ export class WeatherPopup {
 
         this._resultsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-weather-results',
+            style_class: 'sidedock-weather-results',
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
         this._content.add_child(this._resultsBox);
 
         this._autoButton = new St.Button({
-            style_class: 'rincon-weather-auto',
+            style_class: 'sidedock-weather-auto',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -221,7 +221,7 @@ export class WeatherPopup {
             x_align: Clutter.ActorAlign.FILL,
         });
         const autoContent = new St.BoxLayout({
-            style_class: 'rincon-weather-auto-content',
+            style_class: 'sidedock-weather-auto-content',
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.CENTER,
@@ -229,7 +229,7 @@ export class WeatherPopup {
         this._autoIcon = new St.Icon({
             icon_name: 'object-select-symbolic',
             icon_size: 14,
-            style_class: 'rincon-weather-auto-icon',
+            style_class: 'sidedock-weather-auto-icon',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._autoLabel = new St.Label({
@@ -270,16 +270,16 @@ export class WeatherPopup {
     _addMetric(container, key, label) {
         const box = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-weather-metric',
+            style_class: 'sidedock-weather-metric',
             x_expand: true,
         });
         box.add_child(new St.Label({
             text: label,
-            style_class: 'rincon-weather-metric-label',
+            style_class: 'sidedock-weather-metric-label',
         }));
         const value = new St.Label({
             text: '--',
-            style_class: 'rincon-weather-metric-value',
+            style_class: 'sidedock-weather-metric-value',
         });
         box.add_child(value);
         container.add_child(box);
@@ -406,8 +406,8 @@ export class WeatherPopup {
             : 'Ubicación automática (IP) activa';
         this._autoIcon.visible = !isCustom;
         this._autoButton.style_class = isCustom
-            ? 'rincon-weather-auto'
-            : 'rincon-weather-auto rincon-weather-auto-active';
+            ? 'sidedock-weather-auto'
+            : 'sidedock-weather-auto sidedock-weather-auto-active';
         this._autoButton.reactive = isCustom;
         this._autoButton.accessible_name = isCustom
             ? 'Usar ubicación automática (IP)'
@@ -428,7 +428,7 @@ export class WeatherPopup {
     _messageLabel(text) {
         const label = new St.Label({
             text,
-            style_class: 'rincon-weather-message',
+            style_class: 'sidedock-weather-message',
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
@@ -550,7 +550,7 @@ export class WeatherPopup {
                 typeof result.longitude !== 'number')
                 continue;
             const button = new St.Button({
-                style_class: 'rincon-weather-result',
+                style_class: 'sidedock-weather-result',
                 reactive: true,
                 track_hover: true,
                 can_focus: false,
@@ -559,13 +559,13 @@ export class WeatherPopup {
             });
             const box = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
-                style_class: 'rincon-weather-result-text',
+                style_class: 'sidedock-weather-result-text',
                 x_expand: true,
                 x_align: Clutter.ActorAlign.FILL,
             });
             const name = new St.Label({
                 text: result.name || 'Sin nombre',
-                style_class: 'rincon-weather-result-name',
+                style_class: 'sidedock-weather-result-name',
                 x_expand: true,
                 x_align: Clutter.ActorAlign.FILL,
             });
@@ -581,7 +581,7 @@ export class WeatherPopup {
                 detailParts.push(result.country);
             const detail = new St.Label({
                 text: detailParts.join(', '),
-                style_class: 'rincon-weather-result-detail',
+                style_class: 'sidedock-weather-result-detail',
                 x_expand: true,
                 x_align: Clutter.ActorAlign.FILL,
             });

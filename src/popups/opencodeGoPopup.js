@@ -103,7 +103,7 @@ export class OpenCodeGoPopup {
         this._meters = {};
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
-        this._menu.box.add_style_class_name('rincon-opencode-menu');
+        this._menu.box.add_style_class_name('sidedock-opencode-menu');
         Main.uiGroup.add_child(this._menu.actor);
         this._menu.actor.hide();
 
@@ -112,7 +112,7 @@ export class OpenCodeGoPopup {
 
         this._content = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-opencode-popup',
+            style_class: 'sidedock-opencode-popup',
             visible: true,
         });
         this._menu.box.add_child(this._content);
@@ -164,21 +164,21 @@ export class OpenCodeGoPopup {
     _build() {
         const header = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-opencode-header',
+            style_class: 'sidedock-opencode-header',
         });
         const titleRow = new St.BoxLayout({
-            style_class: 'rincon-opencode-title-row',
+            style_class: 'sidedock-opencode-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        titleRow.add_child(localIcon('opencode-go-symbolic.svg', 18, 'rincon-opencode-popup-icon'));
+        titleRow.add_child(localIcon('opencode-go-symbolic.svg', 18, 'sidedock-opencode-popup-icon'));
         titleRow.add_child(new St.Label({
             text: 'OpenCode Go',
-            style_class: 'rincon-opencode-title',
+            style_class: 'sidedock-opencode-title',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
         const refresh = new St.Button({
-            style_class: 'rincon-opencode-refresh',
+            style_class: 'sidedock-opencode-refresh',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -186,7 +186,7 @@ export class OpenCodeGoPopup {
             child: new St.Icon({
                 icon_name: 'view-refresh-symbolic',
                 icon_size: 14,
-                style_class: 'rincon-opencode-refresh-icon',
+                style_class: 'sidedock-opencode-refresh-icon',
                 y_align: Clutter.ActorAlign.CENTER,
             }),
         });
@@ -196,14 +196,14 @@ export class OpenCodeGoPopup {
 
         this._summaryLabel = new St.Label({
             text: 'Sin datos',
-            style_class: 'rincon-opencode-summary',
+            style_class: 'sidedock-opencode-summary',
         });
         header.add_child(this._summaryLabel);
         this._content.add_child(header);
 
         this._messageLabel = new St.Label({
             text: '',
-            style_class: 'rincon-opencode-message',
+            style_class: 'sidedock-opencode-message',
             visible: false,
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
@@ -213,7 +213,7 @@ export class OpenCodeGoPopup {
 
         this._cardsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-opencode-cards',
+            style_class: 'sidedock-opencode-cards',
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
@@ -221,30 +221,30 @@ export class OpenCodeGoPopup {
         for (const def of METERS) {
             const card = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
-                style_class: 'rincon-opencode-card',
+                style_class: 'sidedock-opencode-card',
                 x_expand: true,
                 x_align: Clutter.ActorAlign.FILL,
             });
             const cardHeader = new St.BoxLayout({
-                style_class: 'rincon-opencode-card-header',
+                style_class: 'sidedock-opencode-card-header',
                 y_align: Clutter.ActorAlign.CENTER,
             });
             cardHeader.add_child(new St.Label({
                 text: def.title,
-                style_class: 'rincon-opencode-card-title',
+                style_class: 'sidedock-opencode-card-title',
                 x_expand: true,
                 y_align: Clutter.ActorAlign.CENTER,
             }));
             const statusLabel = new St.Label({
                 text: 'Límite alcanzado',
-                style_class: 'rincon-opencode-card-status',
+                style_class: 'sidedock-opencode-card-status',
                 visible: false,
                 y_align: Clutter.ActorAlign.CENTER,
             });
             cardHeader.add_child(statusLabel);
             const percentLabel = new St.Label({
                 text: '--%',
-                style_class: 'rincon-opencode-card-percent',
+                style_class: 'sidedock-opencode-card-percent',
                 y_align: Clutter.ActorAlign.CENTER,
             });
             cardHeader.add_child(percentLabel);
@@ -252,7 +252,7 @@ export class OpenCodeGoPopup {
 
             const meterState = {percent: 0, status: 'ok'};
             const bar = new St.DrawingArea({
-                style_class: 'rincon-opencode-card-bar',
+                style_class: 'sidedock-opencode-card-bar',
                 width: BAR_WIDTH,
                 height: BAR_HEIGHT,
                 x_expand: true,
@@ -263,17 +263,17 @@ export class OpenCodeGoPopup {
             card.add_child(bar);
 
             const footer = new St.BoxLayout({
-                style_class: 'rincon-opencode-card-footer',
+                style_class: 'sidedock-opencode-card-footer',
                 y_align: Clutter.ActorAlign.CENTER,
             });
             footer.add_child(new St.Label({
                 text: def.hint,
-                style_class: 'rincon-opencode-card-hint',
+                style_class: 'sidedock-opencode-card-hint',
                 x_expand: true,
             }));
             const resetLabel = new St.Label({
                 text: '',
-                style_class: 'rincon-opencode-card-reset',
+                style_class: 'sidedock-opencode-card-reset',
             });
             footer.add_child(resetLabel);
             card.add_child(footer);
@@ -291,16 +291,16 @@ export class OpenCodeGoPopup {
 
         this._historyTitle = new St.Label({
             text: 'Historial mensual',
-            style_class: 'rincon-opencode-history-title',
+            style_class: 'sidedock-opencode-history-title',
         });
         this._content.add_child(this._historyTitle);
         this._historyEmpty = new St.Label({
             text: 'Sin historial todavía',
-            style_class: 'rincon-opencode-history-empty',
+            style_class: 'sidedock-opencode-history-empty',
         });
         this._content.add_child(this._historyEmpty);
         this._historyBar = new St.DrawingArea({
-            style_class: 'rincon-opencode-history',
+            style_class: 'sidedock-opencode-history',
             width: BAR_WIDTH,
             height: 34,
             x_expand: true,
@@ -419,7 +419,7 @@ export class OpenCodeGoPopup {
                 refs.meterState.percent = 0;
                 refs.meterState.status = 'ok';
                 refs.percentLabel.text = '--%';
-                refs.percentLabel.style_class = 'rincon-opencode-card-percent';
+                refs.percentLabel.style_class = 'sidedock-opencode-card-percent';
                 refs.statusLabel.visible = false;
                 refs.resetLabel.text = '';
                 refs.bar.queue_repaint();
@@ -430,11 +430,11 @@ export class OpenCodeGoPopup {
             refs.meterState.percent = percent;
             refs.meterState.status = meter.status;
             refs.percentLabel.text = `${Math.round(percent)}%`;
-            let percentClass = 'rincon-opencode-card-percent';
+            let percentClass = 'sidedock-opencode-card-percent';
             if (level === 'danger')
-                percentClass += ' rincon-opencode-card-percent-danger';
+                percentClass += ' sidedock-opencode-card-percent-danger';
             else if (level === 'warning')
-                percentClass += ' rincon-opencode-card-percent-warning';
+                percentClass += ' sidedock-opencode-card-percent-warning';
             refs.percentLabel.style_class = percentClass;
             refs.statusLabel.visible = meter.status === 'rate-limited' || percent >= 100;
             refs.resetLabel.text = formatReset(meter.resetsAt);

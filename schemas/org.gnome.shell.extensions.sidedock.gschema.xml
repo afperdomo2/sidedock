@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.rincon"
-          path="/org/gnome/shell/extensions/rincon/">
+  <schema id="org.gnome.shell.extensions.sidedock"
+          path="/org/gnome/shell/extensions/sidedock/">
     <key name="x" type="i">
       <default>0</default>
       <summary>Horizontal position of the bar</summary>
@@ -122,6 +122,47 @@
       <default>600</default>
       <summary>Weather refresh interval in seconds</summary>
       <range min="60" max="3600"/>
+    </key>
+
+    <key name="show-pomodoro" type="b">
+      <default>true</default>
+      <summary>Show the Pomodoro token</summary>
+      <description>Show the Pomodoro timer token in the bar.</description>
+    </key>
+    <key name="pomodoro-hide-idle" type="b">
+      <default>false</default>
+      <summary>Hide Pomodoro when idle</summary>
+      <description>Hide the Pomodoro token when there is no active or paused session.</description>
+    </key>
+    <key name="pomodoro-work-min" type="i">
+      <default>25</default>
+      <summary>Pomodoro work duration in minutes</summary>
+      <range min="1" max="120"/>
+    </key>
+    <key name="pomodoro-short-min" type="i">
+      <default>5</default>
+      <summary>Pomodoro short break duration in minutes</summary>
+      <range min="1" max="60"/>
+    </key>
+    <key name="pomodoro-long-min" type="i">
+      <default>15</default>
+      <summary>Pomodoro long break duration in minutes</summary>
+      <range min="1" max="120"/>
+    </key>
+    <key name="pomodoro-long-every" type="i">
+      <default>4</default>
+      <summary>Work sessions before a long break</summary>
+      <range min="2" max="12"/>
+    </key>
+    <key name="pomodoro-auto-break" type="b">
+      <default>true</default>
+      <summary>Start breaks automatically</summary>
+      <description>Start the short or long break automatically after a work session.</description>
+    </key>
+    <key name="toggle-pomodoro" type="as">
+      <default>['&lt;Super&gt;&lt;Alt&gt;p']</default>
+      <summary>Global shortcut to start or pause Pomodoro</summary>
+      <description>Starts, pauses or resumes the Pomodoro timer.</description>
     </key>
 
     <key name="cycle-panels" type="as">

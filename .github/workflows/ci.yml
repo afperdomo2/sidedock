@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validar extensión
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar herramientas del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-bin
+
+      - name: Checks del repositorio
+        run: make check
+
+      - name: Verificar que no haya secretos trackeados
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx|secret)$|(^|/)id_(rsa|ed25519)$'; then
+            echo "::error::Hay un archivo sensible trackeado en Git"
+            exit 1
+          fi
+          if git grep -nIE 'AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----' -- .; then
+            echo "::error::Se encontró un posible secreto en el repositorio"
+            exit 1
+          fi
+          echo "Sin secretos evidentes en archivos trackeados"

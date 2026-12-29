@@ -299,7 +299,7 @@ export class StatsMonitor {
                     this._notify();
                 } catch (e) {
                     if (!this._destroyed && !this._cancellable.is_cancelled())
-                        console.warn(`[rincon] Failed to read disk usage: ${e.message}`);
+                        console.warn(`[sidedock] Failed to read disk usage: ${e.message}`);
                 }
             });
     }
@@ -318,7 +318,7 @@ export class StatsMonitor {
                     callback(text);
             } catch (e) {
                 if (!this._destroyed)
-                    console.warn(`[rincon] Failed to read ${file.get_path()}: ${e.message}`);
+                    console.warn(`[sidedock] Failed to read ${file.get_path()}: ${e.message}`);
             }
         });
     }

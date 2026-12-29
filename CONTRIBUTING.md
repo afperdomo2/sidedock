@@ -1,0 +1,158 @@
+# 🤝 Cómo contribuir
+
+Gracias por querer mejorar **Sidedock**. Este documento explica cómo preparar el
+entorno, qué comprobar antes de enviar cambios, cómo funciona la CI y qué
+esperar del proceso de revisión.
+
+> **Repositorio público:** todo lo que llegue a Git (commits, ramas, tags,
+> historial) se considera público. Antes de escribir código, lee
+> [`AGENTS.md`](AGENTS.md): prohíbe commitear `.env`, secretos, tokens, claves
+> privadas, rutas locales del usuario y configuraciones personales.
+
+## 🧭 Flujo de trabajo
+
+- La rama principal es **`main`** y es la única que dispara la CI.
+- Los cambios se proponen como **pull request hacia `main`** (o parche/issue si
+  aún no tienes permisos). Mantén cada PR enfocado en un solo tema.
+- Los commits pueden seguir el estilo que ya usa el historial, por ejemplo
+  `F17: reorganiza módulos en src/monitors y src/popups` o prefijos descriptivos
+  como `fix:`, `docs:` o `ci:`.
+- Antes de abrir el PR, actualiza la documentación afectada:
+  - Cambios de uso o comportamiento → `README.md`.
+  - Cambios de arquitectura, módulos, flujos o configuración → `ARCHITECTURE.md`
+    y, si cambia el diagrama, `docs/architecture/`.
+  - Cambios de operación o recuperación → `RUNBOOK.md`.
+- No subas artefactos generados (`schemas/gschemas.compiled` está ignorado),
+  capturas temporales ni logs.
+
+## 🧰 Entorno de desarrollo
+
+Requisitos:
+
+- Ubuntu 26.04 con GNOME Shell 50 en Wayland (o la versión de GNOME Shell que
+  declare `metadata.json`).
+- GJS con módulos ES; sin dependencias externas de npm/pip.
+- `glib-compile-schemas` (`libglib2.0-bin`), `make`, `python3` y Node.js
+  (solo para validar la sintaxis de los módulos en `make check`).
+- Para la sesión de pruebas: `mutter-dev-bin` y
+  `gnome-shell-extension-manager`.
+
+```bash
+sudo apt install gnome-shell-extension-manager mutter-dev-bin libglib2.0-bin
+gnome-shell --version
+```
+
+No hay que instalar paquetes del proyecto: la extensión usa exclusivamente las
+bibliotecas de GNOME (`St`, `Clutter`, `Shell`, `Meta`, `Gio`, `GLib`, `Soup`,
+`Gvc`, `Gtk`, `Adw`).
+
+## 🧪 Probar en local
+
+```bash
+make check      # validaciones rápidas (ver abajo)
+make schema     # compila el esquema GSettings
+make install    # instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
+make dev        # sesión de desarrollo aislada con la extensión habilitada
+make logs       # logs [sidedock] y errores JS de la sesión real
+```
+
+- Usa `make dev` para probar cambios de JS: arranca un GNOME Shell anidado con
+  configuración GSettings temporal, sin tocar tu sesión real.
+- **GNOME Shell 50 cachea módulos ES**: `disable`/`enable` y `make reload` no
+  recargan cambios de `.js`. Para ver cambios de código, relanza `make dev`
+  (o cierra sesión y vuelve a entrar en Wayland). `make reload` solo sirve para
+  CSS/estado.
+- Cierra la sesión de desarrollo con `make dev-stop`.
+- Prueba al menos el bloque que tocaste y una interacción básica de la barra
+  (arrastre, apertura/cierre de panel, cambio de perfil o preferencias si
+  aplica). Si añades o cambias UI, adjunta una captura o descripción visual en
+  el PR.
+
+`make check` ejecuta:
+
+1. Validación JSON de `metadata.json`.
+2. Compilación estricta en seco del esquema GSettings con
+   `glib-compile-schemas --strict --dry-run`.
+3. Comprobación de sintaxis de todos los `.js` como módulos ES con Node.js.
+4. `bash -n install.sh`.
+5. Instalación de prueba en un directorio temporal con `XDG_DATA_HOME`.
+
+## ✅ Estilo y buenas prácticas
+
+- **Sin dependencias externas**: GJS con módulos ES (`import ... from 'gi://...'`).
+- **No bloquear el hilo de GNOME Shell**: usa APIs asíncronas (`Gio`, `Soup`,
+  `Gio.Subprocess`) con `Gio.Cancellable` y temporizadores `GLib`. Nada de
+  lecturas, red o subprocesos síncronos en la interfaz.
+- **Limpieza**: todo recurso (temporizador, señal, proxy D-Bus, subproceso,
+  actor) debe liberarse en `destroy()`; comprueba `_destroyed` antes de notificar
+  o actualizar la UI.
+- **Configuración**: añade las claves nuevas al esquema
+  `schemas/org.gnome.shell.extensions.sidedock.gschema.xml` y, si son visibles,
+  a `prefs.js`; escucha cambios en `SidedockBar`. No hardcodees preferencias.
+- **Seguridad**: las credenciales se leen solo en memoria; no las escribas en
+  GSettings, caché, logs ni código. Las acciones sobre procesos deben respetar
+  las listas de protección existentes.
+- **Interfaz en español** y estilos en `stylesheet.css` usando las clases y
+  tokens existentes.
+- **Módulos**: coloca monitores en `src/monitors/` y paneles en `src/popups/`;
+  sigue el patrón `constructor(...)`, `state`, callbacks de cambio, `toggle()`,
+  `setState()` y `destroy()`. Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para
+  el checklist de un bloque nuevo.
+- Los comentarios del código pueden estar en inglés o español; mantén el estilo
+  del archivo que edites.
+
+## 🧪 Pruebas y cobertura
+
+- No hay todavía una suite de tests unitarios ni medición automática de
+  cobertura; el badge de cobertura indica `N/A` de forma honesta.
+- La verificación automática actual es la de `make check` y el smoke test de
+  instalación, ejecutados por el workflow de CI.
+- La verificación funcional es manual en `make dev` (o en la sesión real con
+  `make install` y reinicio de sesión). Si una aportación añade lógica pura que
+  pueda probarse sin GNOME Shell, es bienvenida una propuesta de tests y
+  cobertura junto con el cambio de CI.
+- No marques como cubierto algo que solo se ha probado a mano: indica en el PR
+  qué probaste y cómo.
+
+## 🔄 Integración continua
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta
+en `push` a `main`, en pull requests hacia `main` y de forma manual
+(`workflow_dispatch`). Sus pasos son:
+
+- `make check` (validaciones de esquema, JSON, sintaxis JS, `install.sh` e
+  instalación temporal).
+- Comprobación de que no haya archivos de entorno/claves trackeados ni patrones
+  evidentes de secretos.
+
+La CI debe estar en verde antes de integrar. No hay despliegue automático:
+instalar o publicar la extensión es un paso manual.
+
+## 👀 Qué esperar del proceso
+
+- Revisión de uno o más mantenedores; puede haber preguntas o cambios
+  solicitados, especialmente si el PR toca la UI, la seguridad o la arquitectura.
+- No hay un SLA de respuesta: es un proyecto personal. Los PRs pequeños y bien
+  descritos se revisan antes.
+- Un PR puede cerrarse si no respeta las reglas de seguridad, si rompe la
+  compatibilidad con GNOME Shell 50 o si no incluye la documentación mínima.
+- Si el cambio es grande (nuevo bloque, nueva fuente de datos, refactor de la
+  barra), abre primero un issue o propuesta para acordar el enfoque.
+- Los cambios en `main` son públicos e irreversibles sin reescribir historia;
+  cuida especialmente commits y archivos.
+
+## 🐛 Reportar problemas
+
+- Incluye pasos para reproducir, versión de GNOME Shell, si usas Wayland y
+  salida relevante de `make logs` o
+  `journalctl --user -f -o cat /usr/bin/gnome-shell | grep -E '\[sidedock\]|JS ERROR'`.
+- **Nunca pegues tokens, credenciales, salidas de `opencode auth export` ni
+  datos personales** (ubicación exacta, nombres de contenedores privados, etc.).
+  Revisa y recorta los logs antes de compartirlos.
+- Para fallos de operación, consulta primero [`RUNBOOK.md`](RUNBOOK.md).
+
+## 📄 Licencia
+
+El repositorio aún no incluye un archivo de licencia; hasta que se defina, no
+se asume permiso de redistribución más allá de lo que permita la legislación
+aplicable. Si necesitas reutilizar el código, abre un issue para aclararlo.

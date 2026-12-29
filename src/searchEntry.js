@@ -14,12 +14,12 @@ export function createSearchEntry({
     const clearIcon = new St.Icon({
         icon_name: 'edit-clear-symbolic',
         icon_size: 14,
-        style_class: 'rincon-search-clear',
+        style_class: 'sidedock-search-clear',
         visible: false,
     });
 
     const entry = new St.Entry({
-        style_class: ['rincon-search-entry', style_class]
+        style_class: ['sidedock-search-entry', style_class]
             .filter(Boolean).join(' '),
         hint_text,
         can_focus: true,
@@ -27,7 +27,7 @@ export function createSearchEntry({
         primary_icon: new St.Icon({
             icon_name: 'system-search-symbolic',
             icon_size: 14,
-            style_class: 'rincon-search-icon',
+            style_class: 'sidedock-search-icon',
         }),
         secondary_icon: clearIcon,
     });

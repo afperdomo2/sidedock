@@ -68,7 +68,7 @@ function describeWeather(code, isDay) {
 }
 
 function locationCachePath() {
-    return GLib.build_filenamev([GLib.get_user_cache_dir(), 'rincon', 'weather-location.json']);
+    return GLib.build_filenamev([GLib.get_user_cache_dir(), 'sidedock', 'weather-location.json']);
 }
 
 function readCachedLocation() {
@@ -91,7 +91,7 @@ function readCachedLocation() {
 
 function writeCachedLocation(location) {
     try {
-        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'rincon']);
+        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'sidedock']);
         GLib.mkdir_with_parents(dir, 0o755);
         const payload = JSON.stringify({...location, savedAt: Date.now()});
         GLib.file_set_contents(locationCachePath(), new TextEncoder().encode(payload));

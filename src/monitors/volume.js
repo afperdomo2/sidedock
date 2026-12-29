@@ -11,7 +11,7 @@ export class VolumeController {
     constructor(onChanged) {
         this._onChanged = onChanged;
         this._destroyed = false;
-        this._control = new Gvc.MixerControl({name: 'Rincón Volume Control'});
+        this._control = new Gvc.MixerControl({name: 'Sidedock Volume Control'});
         this._stream = null;
         this._streamSignals = [];
         this._controlSignals = [];

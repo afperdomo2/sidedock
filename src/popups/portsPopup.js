@@ -42,7 +42,7 @@ export class PortPopup {
         this._loading = false;
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
-        this._menu.box.add_style_class_name('rincon-ports-menu');
+        this._menu.box.add_style_class_name('sidedock-ports-menu');
         Main.uiGroup.add_child(this._menu.actor);
         this._menu.actor.hide();
 
@@ -51,7 +51,7 @@ export class PortPopup {
 
         this._content = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-ports-popup',
+            style_class: 'sidedock-ports-popup',
             visible: true,
         });
         this._menu.box.add_child(this._content);
@@ -216,18 +216,18 @@ export class PortPopup {
 
         const header = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-ports-header',
+            style_class: 'sidedock-ports-header',
         });
 
         const titleRow = new St.BoxLayout({
-            style_class: 'rincon-ports-popup-title-row',
+            style_class: 'sidedock-ports-popup-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
         titleRow.add_child(this._makeIcon(
-            'network-server-symbolic', 18, 'rincon-ports-popup-icon'));
+            'network-server-symbolic', 18, 'sidedock-ports-popup-icon'));
         titleRow.add_child(new St.Label({
             text: 'Puertos en uso',
-            style_class: 'rincon-ports-title',
+            style_class: 'sidedock-ports-title',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         header.add_child(titleRow);
@@ -235,7 +235,7 @@ export class PortPopup {
         if (!state.available) {
             header.add_child(new St.Label({
                 text: 'No se pudo leer la lista de puertos (ss no disponible)',
-                style_class: 'rincon-ports-empty',
+                style_class: 'sidedock-ports-empty',
             }));
             this._content.add_child(header);
             return;
@@ -246,7 +246,7 @@ export class PortPopup {
             : `${state.count} en escucha · ${state.devCount} de desarrollo`;
         header.add_child(new St.Label({
             text: this._loading ? `${summary} · Actualizando…` : summary,
-            style_class: 'rincon-ports-summary',
+            style_class: 'sidedock-ports-summary',
         }));
         this._content.add_child(header);
 
@@ -254,7 +254,7 @@ export class PortPopup {
 
         const rowsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-ports-rows',
+            style_class: 'sidedock-ports-rows',
         });
 
         if (!visible.length) {
@@ -262,7 +262,7 @@ export class PortPopup {
                 text: this._showDevOnly
                     ? 'No hay puertos de desarrollo en escucha. Cambia a «Todos».'
                     : 'No hay puertos en escucha.',
-                style_class: 'rincon-ports-empty',
+                style_class: 'sidedock-ports-empty',
                 width: 356,
             }));
         } else {
@@ -272,7 +272,7 @@ export class PortPopup {
 
         const contentHeight = Math.max(1, visible.length) * ROW_HEIGHT + 6;
         const scroll = new St.ScrollView({
-            style_class: 'rincon-ports-scroll',
+            style_class: 'sidedock-ports-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             height: Math.min(contentHeight, MAX_LIST_HEIGHT),
@@ -300,11 +300,11 @@ export class PortPopup {
 
     _makeControls(state) {
         const controls = new St.BoxLayout({
-            style_class: 'rincon-ports-controls',
+            style_class: 'sidedock-ports-controls',
             y_align: Clutter.ActorAlign.CENTER,
         });
         const filters = new St.BoxLayout({
-            style_class: 'rincon-ports-filters',
+            style_class: 'sidedock-ports-filters',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -317,13 +317,13 @@ export class PortPopup {
         controls.add_child(filters);
 
         const refresh = new St.Button({
-            style_class: 'rincon-ports-refresh',
+            style_class: 'sidedock-ports-refresh',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: 'Actualizar puertos',
             child: this._makeIcon(
-                'view-refresh-symbolic', 14, 'rincon-ports-refresh-icon'),
+                'view-refresh-symbolic', 14, 'sidedock-ports-refresh-icon'),
         });
         refresh.connect('clicked', () => this._refresh());
         controls.add_child(refresh);
@@ -333,8 +333,8 @@ export class PortPopup {
     _makeFilterButton(text, active, callback) {
         const button = new St.Button({
             style_class: active
-                ? 'rincon-ports-filter rincon-ports-filter-active'
-                : 'rincon-ports-filter',
+                ? 'sidedock-ports-filter sidedock-ports-filter-active'
+                : 'sidedock-ports-filter',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -354,32 +354,32 @@ export class PortPopup {
 
     _makeRow(entry) {
         const row = new St.BoxLayout({
-            style_class: 'rincon-ports-row',
+            style_class: 'sidedock-ports-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
 
         const info = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-ports-info',
+            style_class: 'sidedock-ports-info',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
 
         const line1 = new St.BoxLayout({
-            style_class: 'rincon-ports-line1',
+            style_class: 'sidedock-ports-line1',
             y_align: Clutter.ActorAlign.CENTER,
         });
         line1.add_child(new St.Label({
             text: String(entry.port),
-            style_class: 'rincon-ports-port',
+            style_class: 'sidedock-ports-port',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         if (entry.service) {
             line1.add_child(new St.Label({
                 text: entry.service,
                 style_class: entry.web
-                    ? 'rincon-ports-service'
-                    : 'rincon-ports-service rincon-ports-service-data',
+                    ? 'sidedock-ports-service'
+                    : 'sidedock-ports-service sidedock-ports-service-data',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
@@ -399,8 +399,8 @@ export class PortPopup {
         const detail = new St.Label({
             text: detailText,
             style_class: entry.docker
-                ? 'rincon-ports-detail rincon-ports-detail-docker'
-                : 'rincon-ports-detail',
+                ? 'sidedock-ports-detail sidedock-ports-detail-docker'
+                : 'sidedock-ports-detail',
             x_expand: true,
         });
         ellipsize(detail);
@@ -408,7 +408,7 @@ export class PortPopup {
         row.add_child(info);
 
         const actions = new St.BoxLayout({
-            style_class: 'rincon-ports-actions',
+            style_class: 'sidedock-ports-actions',
             y_align: Clutter.ActorAlign.CENTER,
         });
 
@@ -424,12 +424,12 @@ export class PortPopup {
             if (this._stoppingPorts.has(entry.port)) {
                 actions.add_child(new St.Label({
                     text: 'Deteniendo…',
-                    style_class: 'rincon-ports-busy',
+                    style_class: 'sidedock-ports-busy',
                     y_align: Clutter.ActorAlign.CENTER,
                 }));
             } else {
                 actions.add_child(this._makeActionButton('Detener',
-                    'rincon-ports-danger',
+                    'sidedock-ports-danger',
                     () => this._stopContainer(entry),
                     'media-playback-stop-symbolic'));
             }
@@ -437,25 +437,25 @@ export class PortPopup {
             const phase = this._pendingPhase(entry.port);
             if (phase === 'forceable') {
                 actions.add_child(this._makeActionButton(
-                    'Forzar', 'rincon-ports-danger',
+                    'Forzar', 'sidedock-ports-danger',
                     () => this._kill(entry, 'KILL'),
                     'process-stop-symbolic'));
             } else if (phase === 'pending' || phase === 'forcing') {
                 actions.add_child(new St.Label({
                     text: phase === 'forcing' ? 'Forzando…' : 'Matando…',
-                    style_class: 'rincon-ports-busy',
+                    style_class: 'sidedock-ports-busy',
                     y_align: Clutter.ActorAlign.CENTER,
                 }));
             } else {
                 actions.add_child(this._makeActionButton(
-                    'Matar', 'rincon-ports-danger',
+                    'Matar', 'sidedock-ports-danger',
                     () => this._kill(entry, 'TERM'),
                     'process-stop-symbolic'));
             }
         } else {
             actions.add_child(new St.Label({
                 text: entry.locked ? 'requiere root' : 'protegido',
-                style_class: 'rincon-ports-locked',
+                style_class: 'sidedock-ports-locked',
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
@@ -466,12 +466,12 @@ export class PortPopup {
 
     _makeIconActionButton(iconName, accessibleName, callback) {
         const button = new St.Button({
-            style_class: 'rincon-ports-action rincon-ports-icon-action',
+            style_class: 'sidedock-ports-action sidedock-ports-icon-action',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: accessibleName,
-            child: this._makeIcon(iconName, 12, 'rincon-action-icon'),
+            child: this._makeIcon(iconName, 12, 'sidedock-action-icon'),
         });
         button.connect('clicked', () => callback());
         return button;
@@ -479,19 +479,19 @@ export class PortPopup {
 
     _makeActionButton(text, extraClass, callback, iconName = null) {
         const content = new St.BoxLayout({
-            style_class: 'rincon-action-content',
+            style_class: 'sidedock-action-content',
             y_align: Clutter.ActorAlign.CENTER,
         });
         if (iconName)
-            content.add_child(this._makeIcon(iconName, 12, 'rincon-action-icon'));
+            content.add_child(this._makeIcon(iconName, 12, 'sidedock-action-icon'));
         content.add_child(new St.Label({
             text,
             y_align: Clutter.ActorAlign.CENTER,
         }));
         const button = new St.Button({
             style_class: extraClass
-                ? `rincon-ports-action ${extraClass}`
-                : 'rincon-ports-action',
+                ? `sidedock-ports-action ${extraClass}`
+                : 'sidedock-ports-action',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -508,7 +508,7 @@ export class PortPopup {
                 Gio.SubprocessFlags.STDOUT_SILENCE |
                 Gio.SubprocessFlags.STDERR_SILENCE);
         } catch (e) {
-            console.warn(`[rincon] No se pudo abrir ${url}: ${e.message}`);
+            console.warn(`[sidedock] No se pudo abrir ${url}: ${e.message}`);
         }
     }
 
@@ -563,7 +563,7 @@ export class PortPopup {
             await this._actions.onStopContainer(entry.docker.id);
         } catch (e) {
             if (!this._destroyed)
-                console.warn(`[rincon] No se pudo detener el contenedor: ${e.message}`);
+                console.warn(`[sidedock] No se pudo detener el contenedor: ${e.message}`);
         } finally {
             this._stoppingPorts.delete(entry.port);
             if (!this._destroyed)

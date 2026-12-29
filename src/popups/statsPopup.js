@@ -49,7 +49,7 @@ export class StatsPopup {
         this._processRows = {cpu: [], mem: []};
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
-        this._menu.box.add_style_class_name('rincon-stats-menu');
+        this._menu.box.add_style_class_name('sidedock-stats-menu');
         Main.uiGroup.add_child(this._menu.actor);
         this._menu.actor.hide();
 
@@ -58,7 +58,7 @@ export class StatsPopup {
 
         this._content = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-popup',
+            style_class: 'sidedock-stats-popup',
             visible: true,
         });
         this._menu.box.add_child(this._content);
@@ -94,32 +94,32 @@ export class StatsPopup {
     _build() {
         const header = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-header',
+            style_class: 'sidedock-stats-header',
         });
         const titleRow = new St.BoxLayout({
-            style_class: 'rincon-stats-title-row',
+            style_class: 'sidedock-stats-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        titleRow.add_child(localIcon('cpu-symbolic.svg', 18, 'rincon-stats-popup-icon'));
+        titleRow.add_child(localIcon('cpu-symbolic.svg', 18, 'sidedock-stats-popup-icon'));
         titleRow.add_child(new St.Label({
             text: 'Consumos del sistema',
-            style_class: 'rincon-stats-title',
+            style_class: 'sidedock-stats-title',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         header.add_child(titleRow);
         this._content.add_child(header);
 
         const grid = new St.BoxLayout({
-            style_class: 'rincon-stats-popup-grid',
+            style_class: 'sidedock-stats-popup-grid',
             y_align: Clutter.ActorAlign.START,
         });
         const left = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-popup-column',
+            style_class: 'sidedock-stats-popup-column',
         });
         const right = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-popup-column',
+            style_class: 'sidedock-stats-popup-column',
         });
 
         this._cards.cpu = this._makeDetailCard({
@@ -157,11 +157,11 @@ export class StatsPopup {
 
         this._loadLabel = new St.Label({
             text: 'Carga: --',
-            style_class: 'rincon-stats-loadavg',
+            style_class: 'sidedock-stats-loadavg',
         });
         this._content.add_child(this._loadLabel);
         const processBox = new St.BoxLayout({
-            style_class: 'rincon-stats-process-columns',
+            style_class: 'sidedock-stats-process-columns',
         });
         this._processRows.cpu = this._makeProcessColumn('Más CPU', 'cpu', processBox);
         this._processRows.mem = this._makeProcessColumn('Más RAM', 'mem', processBox);
@@ -173,32 +173,32 @@ export class StatsPopup {
     _makeProcessColumn(title, type, container) {
         const column = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-process-column',
+            style_class: 'sidedock-stats-process-column',
             width: 182,
         });
         column.add_child(new St.Label({
             text: title,
-            style_class: 'rincon-stats-process-title',
+            style_class: 'sidedock-stats-process-title',
         }));
         const rows = [];
         for (let i = 0; i < 3; i++) {
             const row = new St.BoxLayout({
-                style_class: 'rincon-stats-process-row',
+                style_class: 'sidedock-stats-process-row',
                 y_align: Clutter.ActorAlign.CENTER,
             });
             const name = new St.Label({
                 text: '',
-                style_class: 'rincon-stats-process-name',
+                style_class: 'sidedock-stats-process-name',
                 x_expand: true,
             });
             name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             name.clutter_text.line_wrap = false;
             const value = new St.Label({
                 text: '',
-                style_class: 'rincon-stats-process-value',
+                style_class: 'sidedock-stats-process-value',
             });
             const kill = new St.Button({
-                style_class: 'rincon-stats-process-kill',
+                style_class: 'sidedock-stats-process-kill',
                 reactive: true,
                 track_hover: true,
                 can_focus: false,
@@ -206,7 +206,7 @@ export class StatsPopup {
                 child: new St.Icon({
                     icon_name: 'process-stop-symbolic',
                     icon_size: 11,
-                    style_class: 'rincon-stats-process-kill-icon',
+                    style_class: 'sidedock-stats-process-kill-icon',
                 }),
             });
             const ref = {row, name, value, kill, pid: null};
@@ -319,24 +319,24 @@ export class StatsPopup {
     _makeDetailCard({iconFile, title, color, lineCount}) {
         const card = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-detail-card',
+            style_class: 'sidedock-stats-detail-card',
             width: CARD_WIDTH,
         });
         const header = new St.BoxLayout({
-            style_class: 'rincon-stats-detail-header',
+            style_class: 'sidedock-stats-detail-header',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        header.add_child(localIcon(iconFile, 14, 'rincon-stats-detail-icon'));
+        header.add_child(localIcon(iconFile, 14, 'sidedock-stats-detail-icon'));
         const titleLabel = new St.Label({
             text: title,
-            style_class: 'rincon-stats-detail-title',
+            style_class: 'sidedock-stats-detail-title',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
         header.add_child(titleLabel);
         const valueLabel = new St.Label({
             text: '--',
-            style_class: 'rincon-stats-detail-value',
+            style_class: 'sidedock-stats-detail-value',
             y_align: Clutter.ActorAlign.CENTER,
         });
         header.add_child(valueLabel);
@@ -351,7 +351,7 @@ export class StatsPopup {
         };
 
         const bar = new St.DrawingArea({
-            style_class: 'rincon-stats-detail-bar',
+            style_class: 'sidedock-stats-detail-bar',
             width: BAR_WIDTH,
             height: BAR_HEIGHT,
             y_align: Clutter.ActorAlign.CENTER,
@@ -383,7 +383,7 @@ export class StatsPopup {
         for (let i = 0; i < lineCount; i++) {
             const label = new St.Label({
                 text: '',
-                style_class: 'rincon-stats-detail-line',
+                style_class: 'sidedock-stats-detail-line',
                 x_expand: true,
             });
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;

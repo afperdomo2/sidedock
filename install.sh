@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-UUID="rincon@felipe"
+UUID="sidedock@felipe"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$UUID"
 
@@ -45,6 +45,6 @@ fi
 install -m 644 "$SRC_DIR/schemas/"*.xml "$DEST/schemas/"
 glib-compile-schemas "$DEST/schemas"
 
-echo "Rincón instalada en: $DEST"
+echo "Sidedock instalada en: $DEST"
 echo "Para probar con la sesión de desarrollo:"
 echo "  make dev"

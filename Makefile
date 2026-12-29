@@ -1,22 +1,39 @@
-UUID := rincon@felipe
-SCHEMA := org.gnome.shell.extensions.rincon
+UUID := sidedock@felipe
+SCHEMA := org.gnome.shell.extensions.sidedock
 DEST ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/gnome-shell/extensions/$(UUID)
 DEVKIT_FLAGS ?= --wayland --mode=ubuntu
 
-.PHONY: help install uninstall enable disable reload dev dev-stop logs schema clean
+.PHONY: help install uninstall enable disable reload dev dev-stop logs schema check clean
 
 help:
-	@echo "Rincón — comandos disponibles:"
+	@echo "Sidedock — comandos disponibles:"
+	@echo "  make check       Valida sintaxis JS, metadata, esquema GSettings e instalador"
 	@echo "  make install     Compila el esquema e instala la extensión"
 	@echo "  make dev         Instala y abre una sesión de desarrollo aislada (--devkit --wayland)"
 	@echo "  make dev-stop    Cierra la sesión de desarrollo abierta"
-	@echo "  make logs        Sigue los logs de Rincón en la sesión real de GNOME Shell"
+	@echo "  make logs        Sigue los logs de Sidedock en la sesión real de GNOME Shell"
 	@echo "  make enable      Fuerza la extensión activa en la sesión actual"
 	@echo "  make disable     Deshabilita la extensión en la sesión actual"
 	@echo "  make reload      Recarga estilos/estado (no recarga cambios de JS; usa make dev)"
 	@echo "  make uninstall   Deshabilita y elimina la extensión instalada"
 	@echo "  make schema      Compila únicamente el esquema GSettings en schemas/"
 	@echo "  make clean       Elimina artefactos de compilación del repositorio"
+
+check:
+	@echo "Validando metadata.json…"
+	@python3 -m json.tool metadata.json >/dev/null
+	@echo "Validando esquema GSettings…"
+	@glib-compile-schemas --strict --dry-run schemas
+	@echo "Validando sintaxis de módulos JS…"
+	@set -e; find . -name '*.js' -not -path './.git/*' -exec sh -c 'for file do node --check --input-type=module < "$$file" || exit 1; done' _ {} +
+	@echo "Validando sintaxis de install.sh…"
+	@bash -n install.sh
+	@echo "Probando instalación en directorio temporal…"
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+		XDG_DATA_HOME="$$tmp" ./install.sh >/dev/null; \
+		test -f "$$tmp/gnome-shell/extensions/$(UUID)/extension.js"; \
+		test -f "$$tmp/gnome-shell/extensions/$(UUID)/schemas/gschemas.compiled"
+	@echo "Checks OK"
 
 install:
 	@./install.sh
@@ -27,7 +44,7 @@ dev-stop:
 
 dev: install dev-stop
 	@echo "Lanzando sesión de desarrollo aislada; los logs aparecen en esta terminal..."
-	@DEV_CONFIG=$$(mktemp -d /tmp/rincon-dev-config.XXXXXX); \
+	@DEV_CONFIG=$$(mktemp -d /tmp/sidedock-dev-config.XXXXXX); \
 	trap 'rm -rf "$$DEV_CONFIG"' EXIT; \
 	export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$$DEV_CONFIG"; \
 	gsettings set org.gnome.shell.extensions.dash-to-dock dock-position 'BOTTOM'; \
@@ -35,13 +52,13 @@ dev: install dev-stop
 	dbus-run-session -- bash -c 'gnome-shell --devkit $(DEVKIT_FLAGS) & sleep 8; gnome-extensions enable $(UUID); wait'
 
 logs:
-	@journalctl --user -f -o cat /usr/bin/gnome-shell | grep -E '\[rincon\]|JS ERROR'
+	@journalctl --user -f -o cat /usr/bin/gnome-shell | grep -E '\[sidedock\]|JS ERROR'
 
 enable:
 	@gnome-extensions disable $(UUID) >/dev/null 2>&1 || true
 	@sleep 1
 	@gnome-extensions enable $(UUID) || { \
-		echo "No se pudo habilitar Rincón. Si GNOME Shell aún no la conoce, cierra sesión y vuelve a entrar (o pruébala con 'make dev')."; \
+		echo "No se pudo habilitar Sidedock. Si GNOME Shell aún no la conoce, cierra sesión y vuelve a entrar (o pruébala con 'make dev')."; \
 		exit 1; \
 	}
 

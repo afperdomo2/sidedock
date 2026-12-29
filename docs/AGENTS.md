@@ -1,0 +1,94 @@
+# 🧠 Contexto para agentes de IA
+
+Este directorio reúne la documentación de apoyo del repositorio. Si eres un
+agente de IA trabajando en Sidedock, lee primero esto y después el archivo
+correspondiente a tu tarea.
+
+## 📚 Mapa de documentación
+
+| Archivo | Qué contiene |
+|---|---|
+| [`../AGENTS.md`](../AGENTS.md) | **Reglas obligatorias de seguridad** para un repositorio público: secretos, `.env`, claves, rutas locales. Léelo antes de commitear. |
+| [`../README.md`](../README.md) | Guía de usuario: características, instalación, uso, comandos, fases y estructura. |
+| [`../ARCHITECTURE.md`](../ARCHITECTURE.md) | Arquitectura técnica: ciclo de vida, módulos, flujos de datos, GSettings, caché, seguridad y cómo añadir bloques. |
+| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Cómo contribuir, pruebas locales, CI y qué esperar del proceso. |
+| [`../RUNBOOK.md`](../RUNBOOK.md) | Qué hacer cuando la extensión falla: diagnóstico, recuperación y rollback. |
+| [`architecture/README.md`](architecture/README.md) | Diagrama de arquitectura (HTML y PNG claro/oscuro) y créditos de iconos. |
+| [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI de GitHub Actions para la rama `main`. |
+
+## 🗺️ Mapa rápido del código
+
+- `extension.js`: entrada de GNOME Shell (`enable()`/`disable()`).
+- `prefs.js`: ventana de preferencias GTK4/libadwaita.
+- `src/bar.js`: orquestador de la barra (`SidedockBar`); construye la interfaz,
+  instancia monitores/popups, escucha GSettings y gestiona arrastre, visibilidad
+  y atajo global.
+- `src/monitors/*.js`: fuentes de estado y acciones (MPRIS, Gvc, `/proc`,
+  Docker, puertos, OpenCode Go, clima). Todos limpian recursos en `destroy()`.
+- `src/popups/*.js`: paneles `St`/`PopupMenu`; exponen `toggle()`,
+  `setState()` y `destroy()`.
+- `schemas/org.gnome.shell.extensions.sidedock.gschema.xml`: claves GSettings.
+- `stylesheet.css` e `icons/`: estilos e iconos SVG propios.
+- `Makefile` / `install.sh`: instalación local y sesión de desarrollo aislada.
+
+## ⚙️ Comandos útiles
+
+```bash
+make check      # valida sintaxis JS, metadata.json, esquema GSettings e install.sh
+make schema     # compila solo el esquema GSettings
+make install    # compila e instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
+make dev        # instala y abre GNOME Shell de desarrollo aislado con la extensión
+make dev-stop   # cierra la sesión de desarrollo
+make logs       # sigue logs [sidedock] y errores JS de la sesión real
+make reload     # recarga estilos/estado (NO recarga cambios de JS)
+```
+
+## ✅ Reglas técnicas al cambiar código
+
+1. **No bloquear el hilo de GNOME Shell**: usar `Gio`/`Soup`/`Gio.Subprocess`
+   asíncronos, `Gio.Cancellable` y temporizadores `GLib`; nada de lecturas ni
+   peticiones síncronas en la interfaz.
+2. **Limpiar recursos**: todo temporizador, señal, subproceso, proxy D-Bus y
+   actor debe liberarse en `destroy()`; comprobar `_destroyed` antes de notificar.
+3. **GJS con módulos ES** (`import ... from 'gi://...'`), sin dependencias
+   externas ni `npm`/`pip`.
+4. **Configuración en GSettings**: no hardcodear preferencias; añadir claves al
+   esquema y, si aplica, a `prefs.js` y `src/bar.js`.
+5. **Credenciales solo en memoria**: nunca escribir tokens en GSettings, caché,
+   logs, código ni documentación. No commitear `.env`, claves ni rutas locales.
+6. **Textos de interfaz en español** y estilos en `stylesheet.css`, respetando
+   los tokens existentes.
+7. **Cambios de arquitectura**: actualizar `ARCHITECTURE.md`, `README.md` si
+   afecta al usuario y el diagrama de `docs/architecture/`.
+8. **GNOME Shell 50 cachea módulos ES**: `disable`/`enable` no recarga cambios
+   de JS; para probar usar `make dev` o reiniciar la sesión Wayland.
+
+## 🔍 Antes de commitear
+
+- Ejecutar `make check`.
+- Revisar `git status` y `git diff --cached`; buscar patrones sensibles:
+
+  ```bash
+  git diff --cached | grep -inE '(api[_-]?key|secret|token|password|passwd|bearer|authorization|private[_-]?key|AKIA[0-9A-Z]{16}|sk-|ghp_|xox[baprs]-)'
+  ```
+
+- Verificar que ningún archivo de entorno o clave quede trackeado:
+
+  ```bash
+  git ls-files | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx|secret)$|(^|/)id_(rsa|ed25519)$'
+  ```
+
+- Si el cambio afecta a la arquitectura o a un flujo de datos, actualizar la
+  documentación y regenerar los PNG del diagrama.
+
+## 🚦 CI y contribución
+
+El workflow de CI (`.github/workflows/ci.yml`) se ejecuta para la rama `main`
+(push, pull request y ejecución manual) y valida sintaxis JS, `metadata.json`,
+el esquema GSettings, `install.sh`, una instalación de prueba en un directorio
+temporal y la ausencia de archivos de secretos trackeados. No hay tests
+unitarios ni cobertura automática todavía; la verificación funcional se hace en
+la sesión de desarrollo (`make dev`).
+
+Para detalles completos del proceso, consulta
+[`../CONTRIBUTING.md`](../CONTRIBUTING.md).

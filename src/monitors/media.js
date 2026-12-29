@@ -115,7 +115,7 @@ export class MediaController {
                     }
                 } catch (e) {
                     if (!this._destroyed)
-                        logError(e, '[rincon] Failed to list MPRIS players');
+                        logError(e, '[sidedock] Failed to list MPRIS players');
                 }
             });
     }
@@ -175,7 +175,7 @@ export class MediaController {
                         this._updateActive();
                     }
                     if (!this._destroyed)
-                        console.warn(`[rincon] MPRIS proxy failed for ${busName}: ${e.message}`);
+                        console.warn(`[sidedock] MPRIS proxy failed for ${busName}: ${e.message}`);
                     return;
                 }
 
@@ -349,7 +349,7 @@ export class MediaController {
                 try {
                     proxy.call_finish(res);
                 } catch (e) {
-                    console.warn(`[rincon] MPRIS ${method} failed: ${e.message}`);
+                    console.warn(`[sidedock] MPRIS ${method} failed: ${e.message}`);
                 }
             });
     }
@@ -391,7 +391,7 @@ export class MediaController {
                     }
                 } catch (e) {
                     if (!this._destroyed && !this._cancellable.is_cancelled())
-                        console.warn(`[rincon] MPRIS Position failed: ${e.message}`);
+                        console.warn(`[sidedock] MPRIS Position failed: ${e.message}`);
                 }
             });
     }

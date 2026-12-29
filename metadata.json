@@ -1,10 +1,10 @@
 {
-  "uuid": "rincon@felipe",
-  "name": "Rincón",
+  "uuid": "sidedock@felipe",
+  "name": "Sidedock",
   "description": "Barra flotante con reproductor, volumen del sistema, estadísticas de CPU, RAM y SWAP, control de puertos y Docker y clima.",
   "shell-version": [
     "50"
   ],
-  "settings-schema": "org.gnome.shell.extensions.rincon",
+  "settings-schema": "org.gnome.shell.extensions.sidedock",
   "version": 1
 }

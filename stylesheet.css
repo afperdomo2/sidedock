@@ -1,4 +1,4 @@
-.rincon-bar {
+.sidedock-bar {
     background-color: #000000;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 14px;
@@ -7,30 +7,30 @@
     color: #ffffff;
 }
 
-.rincon-bar.dragging {
+.sidedock-bar.dragging {
     background-color: #000000;
     border-color: rgba(255, 255, 255, 0.30);
 }
 
-.rincon-handle {
+.sidedock-handle {
     border-radius: 9px;
     padding: 4px 5px;
 }
 
-.rincon-handle:hover {
+.sidedock-handle:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-handle-icon {
+.sidedock-handle-icon {
     color: rgba(255, 255, 255, 0.72);
     font-size: 14px;
 }
 
-.rincon-media-section {
+.sidedock-media-section {
     spacing: 6px;
 }
 
-.rincon-cover {
+.sidedock-cover {
     border-radius: 8px;
     background-color: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.14);
@@ -38,97 +38,97 @@
     color: rgba(255, 255, 255, 0.78);
 }
 
-.rincon-media-main {
+.sidedock-media-main {
     spacing: 1px;
 }
 
-.rincon-progress-track {
+.sidedock-progress-track {
     padding: 0;
     margin: 1px 0;
 }
 
-.rincon-title-row {
+.sidedock-title-row {
     spacing: 4px;
 }
 
-.rincon-track-title {
+.sidedock-track-title {
     color: #ffffff;
     font-size: 12px;
     font-weight: 600;
 }
 
-.rincon-track-artist {
+.sidedock-track-artist {
     color: rgba(255, 255, 255, 0.68);
     font-size: 11px;
 }
 
-.rincon-controls-row {
+.sidedock-controls-row {
     spacing: 0;
 }
 
-.rincon-media {
+.sidedock-media {
     spacing: 1px;
 }
 
-.rincon-button {
+.sidedock-button {
     border-radius: 8px;
     padding: 3px 5px;
 }
 
-.rincon-button:hover {
+.sidedock-button:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-button:active {
+.sidedock-button:active {
     background-color: rgba(255, 255, 255, 0.24);
 }
 
-.rincon-media-icon {
+.sidedock-media-icon {
     color: #ffffff;
 }
 
-.rincon-equalizer {
+.sidedock-equalizer {
     margin: 0;
 }
 
-.rincon-volume {
+.sidedock-volume {
     spacing: 2px;
 }
 
-.rincon-volume-button {
+.sidedock-volume-button {
     padding: 3px 4px;
 }
 
-.rincon-volume-track {
+.sidedock-volume-track {
     padding: 0;
 }
 
-.rincon-stats-button {
+.sidedock-stats-button {
     padding: 1px 2px;
     border-radius: 8px;
 }
 
-.rincon-stats-button:hover {
+.sidedock-stats-button:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-stats {
+.sidedock-stats {
     spacing: 5px;
 }
 
-.rincon-stats-card {
+.sidedock-stats-card {
     background-color: transparent;
     border-radius: 8px;
     padding: 1px 4px;
     spacing: 0;
 }
 
-.rincon-stat-chip {
+.sidedock-stat-chip {
     spacing: 3px;
     padding: 0;
 }
 
-.rincon-stats-tooltip {
+.sidedock-stats-tooltip {
     background-color: #000000;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
@@ -138,159 +138,161 @@
     font-weight: 500;
 }
 
-.rincon-stat-icon {
+.sidedock-stat-icon {
     color: rgba(255, 255, 255, 0.78);
 }
 
-.rincon-stat {
+.sidedock-stat {
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
 }
 
-.rincon-separator {
+.sidedock-separator {
     color: rgba(255, 255, 255, 0.22);
     font-size: 12px;
 }
 
-.rincon-status-cluster {
+.sidedock-status-cluster {
     spacing: 2px;
 }
 
-.rincon-services-strip {
+.sidedock-services-strip {
     spacing: 0;
 }
 
-.rincon-token-dot {
+.sidedock-token-dot {
     color: rgba(255, 255, 255, 0.35);
     font-size: 11px;
     padding: 0 1px;
 }
 
-.rincon-docker-button,
-.rincon-opencode-bar-button,
-.rincon-ports-bar-button,
-.rincon-weather-button {
+.sidedock-docker-button,
+.sidedock-opencode-bar-button,
+.sidedock-ports-bar-button,
+.sidedock-pomodoro-bar-button,
+.sidedock-weather-button {
     padding: 2px 3px;
     border-radius: 7px;
 }
 
-.rincon-docker-chip {
+.sidedock-docker-chip {
     spacing: 3px;
 }
 
-.rincon-docker-title-small {
+.sidedock-docker-title-small {
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
 }
 
-.rincon-docker-dot {
+.sidedock-docker-dot {
     background-color: #3ddc84;
     border-radius: 3px;
 }
 
-.rincon-docker-dot-off {
+.sidedock-docker-dot-off {
     background-color: rgba(255, 255, 255, 0.28);
 }
 
-.rincon-docker-count {
+.sidedock-docker-count {
     color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
 }
 
-.rincon-docker-count-active {
+.sidedock-docker-count-active {
     color: #7ee787;
     font-weight: 600;
 }
 
-.rincon-opencode-bar-row {
+.sidedock-opencode-bar-row {
     spacing: 2px;
 }
 
-.rincon-opencode-bar-logo {
+.sidedock-opencode-bar-logo {
     color: rgba(255, 255, 255, 0.92);
 }
 
-.rincon-opencode-bar-title {
+.sidedock-opencode-bar-title {
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
 }
 
-.rincon-opencode-bar-percent {
+.sidedock-opencode-bar-percent {
     color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
     font-weight: 600;
 }
 
-.rincon-opencode-bar-percent-warning {
+.sidedock-opencode-bar-percent-warning {
     color: #ffd166;
 }
 
-.rincon-opencode-bar-percent-danger {
+.sidedock-opencode-bar-percent-danger {
     color: #ff7b72;
 }
 
-.rincon-ports-bar-chip {
+.sidedock-ports-bar-chip {
     spacing: 3px;
 }
 
-.rincon-ports-bar-logo {
+.sidedock-ports-bar-logo {
     color: rgba(255, 255, 255, 0.92);
 }
 
-.rincon-ports-bar-title {
+.sidedock-ports-bar-title {
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
 }
 
-.rincon-ports-bar-count {
+.sidedock-ports-bar-count {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
 }
 
-.rincon-ports-bar-count-active {
+.sidedock-ports-bar-count-active {
     color: #7ee787;
     font-weight: 600;
 }
 
-.rincon-weather {
+.sidedock-weather {
     spacing: 6px;
 }
 
-.rincon-weather-current {
+.sidedock-weather-current {
     spacing: 4px;
 }
 
-.rincon-weather-text {
+.sidedock-weather-text {
     spacing: 0;
 }
 
-.rincon-weather-temp {
+.sidedock-weather-temp {
     color: #ffffff;
     font-size: 17px;
     font-weight: 700;
 }
 
-.rincon-weather-desc {
+.sidedock-weather-desc {
     color: rgba(255, 255, 255, 0.78);
     font-size: 11px;
 }
 
-.rincon-weather-city {
+.sidedock-weather-city {
     color: rgba(255, 255, 255, 0.66);
     font-size: 10px;
 }
 
 /* Popups: the shell theme can render the popup box light, so force a dark
    surface and explicit foreground colors for readability. */
-.rincon-docker-menu,
-.rincon-weather-menu,
-.rincon-ports-menu,
-.rincon-stats-menu,
-.rincon-opencode-menu {
+.sidedock-docker-menu,
+.sidedock-weather-menu,
+.sidedock-ports-menu,
+.sidedock-stats-menu,
+.sidedock-opencode-menu,
+.sidedock-pomodoro-menu {
     background-color: #000000;
     background-gradient-direction: none;
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -299,82 +301,82 @@
     color: #ffffff;
 }
 
-.rincon-docker-popup {
+.sidedock-docker-popup {
     spacing: 8px;
     color: #ffffff;
     min-width: 380px;
 }
 
-.rincon-docker-header {
+.sidedock-docker-header {
     spacing: 3px;
 }
 
-.rincon-docker-title-row {
+.sidedock-docker-title-row {
     spacing: 7px;
 }
 
-.rincon-docker-title {
+.sidedock-docker-title {
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
 }
 
-.rincon-docker-summary {
+.sidedock-docker-summary {
     color: rgba(255, 255, 255, 0.82);
     font-size: 11px;
 }
 
-.rincon-docker-disk-grid {
+.sidedock-docker-disk-grid {
     spacing: 4px;
     margin-top: 4px;
 }
 
-.rincon-docker-disk-row {
+.sidedock-docker-disk-row {
     spacing: 8px;
 }
 
-.rincon-docker-disk-item {
+.sidedock-docker-disk-item {
     spacing: 6px;
     padding: 5px 6px;
     border-radius: 8px;
     background-color: rgba(255, 255, 255, 0.06);
 }
 
-.rincon-docker-disk-icon {
+.sidedock-docker-disk-icon {
     color: rgba(255, 255, 255, 0.70);
 }
 
-.rincon-docker-disk-text {
+.sidedock-docker-disk-text {
     spacing: 0;
 }
 
-.rincon-docker-disk-label {
+.sidedock-docker-disk-label {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
 }
 
-.rincon-docker-disk-value {
+.sidedock-docker-disk-value {
     color: rgba(255, 255, 255, 0.92);
     font-size: 11px;
     font-weight: 600;
 }
 
-.rincon-docker-controls {
+.sidedock-docker-controls {
     spacing: 6px;
     padding-top: 2px;
 }
 
-.rincon-docker-filters {
+.sidedock-docker-filters {
     spacing: 3px;
 }
 
-.rincon-docker-filter-label {
+.sidedock-docker-filter-label {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
     margin-right: 2px;
 }
 
-.rincon-docker-filter {
+.sidedock-docker-filter {
     padding: 3px 8px;
     border-radius: 999px;
     background-color: rgba(255, 255, 255, 0.08);
@@ -382,21 +384,21 @@
     font-size: 11px;
 }
 
-.rincon-docker-filter:hover {
+.sidedock-docker-filter:hover {
     background-color: rgba(255, 255, 255, 0.16);
 }
 
-.rincon-docker-filter-active {
+.sidedock-docker-filter-active {
     background-color: rgba(97, 114, 255, 0.38);
     color: #ffffff;
     font-weight: 600;
 }
 
-.rincon-docker-filter-active:hover {
+.sidedock-docker-filter-active:hover {
     background-color: rgba(97, 114, 255, 0.50);
 }
 
-.rincon-docker-toggle {
+.sidedock-docker-toggle {
     padding: 3px 8px;
     border-radius: 999px;
     background-color: transparent;
@@ -405,143 +407,143 @@
     font-size: 11px;
 }
 
-.rincon-docker-toggle:hover {
+.sidedock-docker-toggle:hover {
     background-color: rgba(255, 255, 255, 0.10);
 }
 
-.rincon-docker-toggle-active {
+.sidedock-docker-toggle-active {
     background-color: rgba(97, 114, 255, 0.22);
     border-color: rgba(97, 114, 255, 0.70);
     color: #ffffff;
     font-weight: 600;
 }
 
-.rincon-docker-toggle-active:hover {
+.sidedock-docker-toggle-active:hover {
     background-color: rgba(97, 114, 255, 0.34);
 }
 
-.rincon-docker-toggle-icon {
+.sidedock-docker-toggle-icon {
     color: rgba(255, 255, 255, 0.64);
 }
 
-.rincon-docker-toggle-icon-active {
+.sidedock-docker-toggle-icon-active {
     color: #ffffff;
 }
 
-.rincon-docker-group {
+.sidedock-docker-group {
     spacing: 6px;
     padding: 3px 4px 2px;
     margin-top: 2px;
     border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-.rincon-docker-group-name {
+.sidedock-docker-group-name {
     color: #a9b7ff;
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
 }
 
-.rincon-docker-group-count {
+.sidedock-docker-group-count {
     color: rgba(255, 255, 255, 0.64);
     font-size: 10px;
     font-weight: 600;
 }
 
-.rincon-docker-refresh {
+.sidedock-docker-refresh {
     padding: 4px 6px;
     border-radius: 7px;
 }
 
-.rincon-docker-refresh:hover {
+.sidedock-docker-refresh:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-docker-refresh-icon {
+.sidedock-docker-refresh-icon {
     color: rgba(255, 255, 255, 0.78);
 }
 
-.rincon-docker-scroll {
+.sidedock-docker-scroll {
     padding: 0;
     background-color: transparent;
 }
 
-.rincon-docker-rows {
+.sidedock-docker-rows {
     spacing: 0;
 }
 
-.rincon-docker-row {
+.sidedock-docker-row {
     spacing: 8px;
     padding: 5px 2px;
     border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-.rincon-docker-state-icon {
+.sidedock-docker-state-icon {
     color: rgba(255, 255, 255, 0.64);
 }
 
-.rincon-docker-state-running {
+.sidedock-docker-state-running {
     color: #3ddc84;
 }
 
-.rincon-docker-state-exited {
+.sidedock-docker-state-exited {
     color: #ff6b6b;
 }
 
-.rincon-docker-state-paused {
+.sidedock-docker-state-paused {
     color: #ffd166;
 }
 
-.rincon-docker-state-restarting {
+.sidedock-docker-state-restarting {
     color: #6cb6ff;
 }
 
-.rincon-docker-state-dead {
+.sidedock-docker-state-dead {
     color: #ff6b6b;
 }
 
-.rincon-docker-info {
+.sidedock-docker-info {
     spacing: 0;
 }
 
-.rincon-docker-name {
+.sidedock-docker-name {
     color: #ffffff;
     font-size: 12px;
     font-weight: 600;
 }
 
-.rincon-docker-status {
+.sidedock-docker-status {
     color: rgba(255, 255, 255, 0.66);
     font-size: 10px;
 }
 
-.rincon-docker-status-exited {
+.sidedock-docker-status-exited {
     color: #ff7b72;
 }
 
-.rincon-docker-status-paused {
+.sidedock-docker-status-paused {
     color: #ffd166;
 }
 
-.rincon-docker-status-restarting {
+.sidedock-docker-status-restarting {
     color: #6cb6ff;
 }
 
-.rincon-docker-status-dead {
+.sidedock-docker-status-dead {
     color: #ff7b72;
 }
 
-.rincon-docker-image {
+.sidedock-docker-image {
     color: rgba(255, 255, 255, 0.58);
     font-size: 10px;
     font-family: monospace;
 }
 
-.rincon-docker-actions {
+.sidedock-docker-actions {
     spacing: 4px;
 }
 
-.rincon-docker-action {
+.sidedock-docker-action {
     padding: 4px 8px;
     border-radius: 6px;
     background-color: rgba(255, 255, 255, 0.14);
@@ -549,93 +551,93 @@
     font-size: 11px;
 }
 
-.rincon-docker-action:hover {
+.sidedock-docker-action:hover {
     background-color: rgba(255, 255, 255, 0.24);
 }
 
-.rincon-docker-action:active {
+.sidedock-docker-action:active {
     background-color: rgba(255, 255, 255, 0.34);
 }
 
-.rincon-docker-danger {
+.sidedock-docker-danger {
     background-color: rgba(255, 95, 95, 0.28);
 }
 
-.rincon-docker-danger:hover {
+.sidedock-docker-danger:hover {
     background-color: rgba(255, 95, 95, 0.42);
 }
 
-.rincon-docker-empty {
+.sidedock-docker-empty {
     color: rgba(255, 255, 255, 0.66);
     font-size: 11px;
     padding: 6px 2px;
 }
 
-.rincon-weather-popup {
+.sidedock-weather-popup {
     spacing: 8px;
     color: #ffffff;
     min-width: 380px;
 }
 
-.rincon-weather-header {
+.sidedock-weather-header {
     spacing: 10px;
 }
 
-.rincon-weather-header-text {
+.sidedock-weather-header-text {
     spacing: 2px;
 }
 
-.rincon-weather-current-row {
+.sidedock-weather-current-row {
     spacing: 6px;
 }
 
-.rincon-weather-current-temp {
+.sidedock-weather-current-temp {
     color: #ffffff;
     font-size: 22px;
     font-weight: 700;
 }
 
-.rincon-weather-current-desc {
+.sidedock-weather-current-desc {
     color: rgba(255, 255, 255, 0.88);
     font-size: 12px;
     font-weight: 600;
 }
 
-.rincon-weather-current-place {
+.sidedock-weather-current-place {
     color: rgba(255, 255, 255, 0.64);
     font-size: 11px;
 }
 
-.rincon-weather-metrics {
+.sidedock-weather-metrics {
     spacing: 6px;
 }
 
-.rincon-weather-metric {
+.sidedock-weather-metric {
     padding: 6px 8px;
     border-radius: 8px;
     background-color: rgba(255, 255, 255, 0.06);
     spacing: 1px;
 }
 
-.rincon-weather-metric-label {
+.sidedock-weather-metric-label {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
 }
 
-.rincon-weather-metric-value {
+.sidedock-weather-metric-value {
     color: #ffffff;
     font-size: 13px;
     font-weight: 600;
 }
 
-.rincon-weather-section-title {
+.sidedock-weather-section-title {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
     font-weight: 700;
     margin-top: 2px;
 }
 
-.rincon-search-entry {
+.sidedock-search-entry {
     background-color: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
@@ -644,72 +646,72 @@
     font-size: 12px;
 }
 
-.rincon-search-entry:focus {
+.sidedock-search-entry:focus {
     border-color: rgba(97, 114, 255, 0.85);
 }
 
-.rincon-search-entry .hint-text {
+.sidedock-search-entry .hint-text {
     color: rgba(255, 255, 255, 0.60);
 }
 
-.rincon-search-icon {
+.sidedock-search-icon {
     color: rgba(255, 255, 255, 0.68);
 }
 
-.rincon-search-clear {
+.sidedock-search-clear {
     color: rgba(255, 255, 255, 0.70);
 }
 
-.rincon-search-clear:hover {
+.sidedock-search-clear:hover {
     color: #ffffff;
 }
 
-.rincon-weather-hint {
+.sidedock-weather-hint {
     color: rgba(255, 255, 255, 0.65);
     font-size: 10px;
     text-align: left;
 }
 
-.rincon-weather-results {
+.sidedock-weather-results {
     spacing: 2px;
 }
 
-.rincon-weather-result {
+.sidedock-weather-result {
     padding: 6px 8px;
     border-radius: 7px;
     text-align: left;
 }
 
-.rincon-weather-result:hover {
+.sidedock-weather-result:hover {
     background-color: rgba(255, 255, 255, 0.10);
 }
 
-.rincon-weather-result-text {
+.sidedock-weather-result-text {
     spacing: 1px;
     text-align: left;
 }
 
-.rincon-weather-result-name {
+.sidedock-weather-result-name {
     color: #ffffff;
     font-size: 12px;
     font-weight: 600;
     text-align: left;
 }
 
-.rincon-weather-result-detail {
+.sidedock-weather-result-detail {
     color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
     text-align: left;
 }
 
-.rincon-weather-message {
+.sidedock-weather-message {
     color: rgba(255, 255, 255, 0.75);
     font-size: 11px;
     padding: 4px 2px;
     text-align: left;
 }
 
-.rincon-weather-auto {
+.sidedock-weather-auto {
     padding: 5px 8px;
     border-radius: 7px;
     background-color: rgba(255, 255, 255, 0.08);
@@ -718,166 +720,166 @@
     text-align: left;
 }
 
-.rincon-weather-auto:hover {
+.sidedock-weather-auto:hover {
     background-color: rgba(255, 255, 255, 0.16);
 }
 
-.rincon-weather-auto-active {
+.sidedock-weather-auto-active {
     background-color: rgba(97, 114, 255, 0.24);
     color: #ffffff;
 }
 
-.rincon-weather-auto-active:hover {
+.sidedock-weather-auto-active:hover {
     background-color: rgba(97, 114, 255, 0.24);
 }
 
-.rincon-weather-auto-content {
+.sidedock-weather-auto-content {
     spacing: 6px;
 }
 
-.rincon-weather-auto-icon {
+.sidedock-weather-auto-icon {
     color: #cfd8ff;
 }
 
-.rincon-stats-popup {
+.sidedock-stats-popup {
     spacing: 8px;
     color: #ffffff;
     min-width: 380px;
 }
 
-.rincon-stats-header {
+.sidedock-stats-header {
     spacing: 3px;
 }
 
-.rincon-stats-title-row {
+.sidedock-stats-title-row {
     spacing: 7px;
 }
 
-.rincon-stats-popup-icon {
+.sidedock-stats-popup-icon {
     color: rgba(255, 255, 255, 0.86);
 }
 
-.rincon-stats-title {
+.sidedock-stats-title {
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
 }
 
-.rincon-stats-popup-grid {
+.sidedock-stats-popup-grid {
     spacing: 8px;
 }
 
-.rincon-stats-popup-column {
+.sidedock-stats-popup-column {
     spacing: 8px;
 }
 
-.rincon-stats-detail-card {
+.sidedock-stats-detail-card {
     spacing: 4px;
     padding: 8px 9px;
     border-radius: 10px;
     background-color: rgba(255, 255, 255, 0.06);
 }
 
-.rincon-stats-detail-header {
+.sidedock-stats-detail-header {
     spacing: 6px;
 }
 
-.rincon-stats-detail-icon {
+.sidedock-stats-detail-icon {
     color: rgba(255, 255, 255, 0.80);
 }
 
-.rincon-stats-detail-title {
+.sidedock-stats-detail-title {
     color: rgba(255, 255, 255, 0.82);
     font-size: 12px;
     font-weight: 600;
 }
 
-.rincon-stats-detail-value {
+.sidedock-stats-detail-value {
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
 }
 
-.rincon-stats-detail-bar {
+.sidedock-stats-detail-bar {
     padding: 0;
     margin: 1px 0 2px;
 }
 
-.rincon-stats-detail-line {
+.sidedock-stats-detail-line {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
 }
 
 /* OpenCode Go panel */
-.rincon-opencode-popup {
+.sidedock-opencode-popup {
     spacing: 8px;
     color: #ffffff;
     min-width: 380px;
 }
 
-.rincon-opencode-header {
+.sidedock-opencode-header {
     spacing: 3px;
 }
 
-.rincon-opencode-title-row {
+.sidedock-opencode-title-row {
     spacing: 7px;
 }
 
-.rincon-opencode-popup-icon {
+.sidedock-opencode-popup-icon {
     color: rgba(255, 255, 255, 0.86);
 }
 
-.rincon-opencode-title {
+.sidedock-opencode-title {
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
 }
 
-.rincon-opencode-summary {
+.sidedock-opencode-summary {
     color: rgba(255, 255, 255, 0.64);
     font-size: 11px;
 }
 
-.rincon-opencode-refresh {
+.sidedock-opencode-refresh {
     padding: 4px 6px;
     border-radius: 7px;
 }
 
-.rincon-opencode-refresh:hover {
+.sidedock-opencode-refresh:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-opencode-refresh-icon {
+.sidedock-opencode-refresh-icon {
     color: rgba(255, 255, 255, 0.78);
 }
 
-.rincon-opencode-message {
+.sidedock-opencode-message {
     color: rgba(255, 255, 255, 0.74);
     font-size: 11px;
 }
 
-.rincon-opencode-cards {
+.sidedock-opencode-cards {
     spacing: 8px;
 }
 
-.rincon-opencode-card {
+.sidedock-opencode-card {
     padding: 8px 9px;
     border-radius: 10px;
     background-color: rgba(255, 255, 255, 0.06);
     spacing: 5px;
 }
 
-.rincon-opencode-card-header {
+.sidedock-opencode-card-header {
     spacing: 6px;
 }
 
-.rincon-opencode-card-title {
+.sidedock-opencode-card-title {
     color: rgba(255, 255, 255, 0.92);
     font-size: 12px;
     font-weight: 600;
 }
 
-.rincon-opencode-card-status {
+.sidedock-opencode-card-status {
     padding: 1px 6px;
     border-radius: 999px;
     background-color: rgba(255, 95, 95, 0.22);
@@ -886,79 +888,79 @@
     font-weight: 600;
 }
 
-.rincon-opencode-card-percent {
+.sidedock-opencode-card-percent {
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
 }
 
-.rincon-opencode-card-percent-warning {
+.sidedock-opencode-card-percent-warning {
     color: #ffd166;
 }
 
-.rincon-opencode-card-percent-danger {
+.sidedock-opencode-card-percent-danger {
     color: #ff7b72;
 }
 
-.rincon-opencode-card-bar {
+.sidedock-opencode-card-bar {
     padding: 0;
     margin: 1px 0;
 }
 
-.rincon-opencode-card-footer {
+.sidedock-opencode-card-footer {
     spacing: 6px;
 }
 
-.rincon-opencode-card-hint {
+.sidedock-opencode-card-hint {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
 }
 
-.rincon-opencode-card-reset {
+.sidedock-opencode-card-reset {
     color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
 }
 
 /* Ports panel */
-.rincon-ports-popup {
+.sidedock-ports-popup {
     spacing: 8px;
     color: #ffffff;
     min-width: 380px;
 }
 
-.rincon-ports-header {
+.sidedock-ports-header {
     spacing: 3px;
 }
 
-.rincon-ports-popup-title-row {
+.sidedock-ports-popup-title-row {
     spacing: 7px;
 }
 
-.rincon-ports-popup-icon {
+.sidedock-ports-popup-icon {
     color: rgba(255, 255, 255, 0.86);
 }
 
-.rincon-ports-title {
+.sidedock-ports-title {
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
 }
 
-.rincon-ports-summary {
+.sidedock-ports-summary {
     color: rgba(255, 255, 255, 0.82);
     font-size: 11px;
 }
 
-.rincon-ports-controls {
+.sidedock-ports-controls {
     spacing: 6px;
     padding-top: 2px;
 }
 
-.rincon-ports-filters {
+.sidedock-ports-filters {
     spacing: 3px;
 }
 
-.rincon-ports-filter {
+.sidedock-ports-filter {
     padding: 3px 8px;
     border-radius: 999px;
     background-color: rgba(255, 255, 255, 0.08);
@@ -966,64 +968,64 @@
     font-size: 11px;
 }
 
-.rincon-ports-filter:hover {
+.sidedock-ports-filter:hover {
     background-color: rgba(255, 255, 255, 0.16);
 }
 
-.rincon-ports-filter-active {
+.sidedock-ports-filter-active {
     background-color: rgba(97, 114, 255, 0.38);
     color: #ffffff;
     font-weight: 600;
 }
 
-.rincon-ports-filter-active:hover {
+.sidedock-ports-filter-active:hover {
     background-color: rgba(97, 114, 255, 0.50);
 }
 
-.rincon-ports-refresh {
+.sidedock-ports-refresh {
     padding: 4px 6px;
     border-radius: 7px;
 }
 
-.rincon-ports-refresh:hover {
+.sidedock-ports-refresh:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-ports-refresh-icon {
+.sidedock-ports-refresh-icon {
     color: rgba(255, 255, 255, 0.78);
 }
 
-.rincon-ports-scroll {
+.sidedock-ports-scroll {
     padding: 0;
     background-color: transparent;
 }
 
-.rincon-ports-rows {
+.sidedock-ports-rows {
     spacing: 0;
 }
 
-.rincon-ports-row {
+.sidedock-ports-row {
     spacing: 8px;
     padding: 5px 2px;
     border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-.rincon-ports-info {
+.sidedock-ports-info {
     spacing: 1px;
 }
 
-.rincon-ports-line1 {
+.sidedock-ports-line1 {
     spacing: 6px;
 }
 
-.rincon-ports-port {
+.sidedock-ports-port {
     color: #ffffff;
     font-size: 13px;
     font-weight: 700;
     font-family: monospace;
 }
 
-.rincon-ports-service {
+.sidedock-ports-service {
     padding: 1px 6px;
     border-radius: 999px;
     background-color: rgba(108, 182, 255, 0.22);
@@ -1032,26 +1034,26 @@
     font-weight: 600;
 }
 
-.rincon-ports-service-data {
+.sidedock-ports-service-data {
     background-color: rgba(255, 209, 102, 0.18);
     color: #ffd166;
 }
 
-.rincon-ports-detail {
+.sidedock-ports-detail {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
     font-family: monospace;
 }
 
-.rincon-ports-detail-docker {
+.sidedock-ports-detail-docker {
     color: #7ee787;
 }
 
-.rincon-ports-actions {
+.sidedock-ports-actions {
     spacing: 4px;
 }
 
-.rincon-ports-action {
+.sidedock-ports-action {
     padding: 4px 8px;
     border-radius: 6px;
     background-color: rgba(255, 255, 255, 0.14);
@@ -1059,149 +1061,149 @@
     font-size: 11px;
 }
 
-.rincon-ports-action:hover {
+.sidedock-ports-action:hover {
     background-color: rgba(255, 255, 255, 0.24);
 }
 
-.rincon-ports-action:active {
+.sidedock-ports-action:active {
     background-color: rgba(255, 255, 255, 0.34);
 }
 
-.rincon-ports-danger {
+.sidedock-ports-danger {
     background-color: rgba(255, 95, 95, 0.28);
 }
 
-.rincon-ports-danger:hover {
+.sidedock-ports-danger:hover {
     background-color: rgba(255, 95, 95, 0.42);
 }
 
-.rincon-ports-locked,
-.rincon-ports-busy {
+.sidedock-ports-locked,
+.sidedock-ports-busy {
     color: rgba(255, 255, 255, 0.66);
     font-size: 10px;
     padding: 2px 4px;
 }
 
-.rincon-ports-empty {
+.sidedock-ports-empty {
     color: rgba(255, 255, 255, 0.66);
     font-size: 11px;
 }
 
 /* Icon + label content shared by row action buttons */
-.rincon-action-content {
+.sidedock-action-content {
     spacing: 4px;
 }
 
-.rincon-action-icon {
+.sidedock-action-icon {
     color: #ffffff;
 }
 
 /* Monospace numbers keep counters from jumping */
-.rincon-stat,
-.rincon-ports-bar-count,
-.rincon-docker-count,
-.rincon-opencode-bar-percent,
-.rincon-weather-temp,
-.rincon-stats-detail-value,
-.rincon-ports-port,
-.rincon-opencode-card-percent,
-.rincon-stats-process-value {
+.sidedock-stat,
+.sidedock-ports-bar-count,
+.sidedock-docker-count,
+.sidedock-opencode-bar-percent,
+.sidedock-weather-temp,
+.sidedock-stats-detail-value,
+.sidedock-ports-port,
+.sidedock-opencode-card-percent,
+.sidedock-stats-process-value {
     font-family: monospace;
 }
 
 /* Comfortable density */
-.rincon-density-comfortable .rincon-stat,
-.rincon-density-comfortable .rincon-ports-bar-title,
-.rincon-density-comfortable .rincon-docker-title-small,
-.rincon-density-comfortable .rincon-opencode-bar-title {
+.sidedock-density-comfortable .sidedock-stat,
+.sidedock-density-comfortable .sidedock-ports-bar-title,
+.sidedock-density-comfortable .sidedock-docker-title-small,
+.sidedock-density-comfortable .sidedock-opencode-bar-title {
     font-size: 12px;
 }
 
-.rincon-density-comfortable .rincon-ports-bar-count,
-.rincon-density-comfortable .rincon-docker-count,
-.rincon-density-comfortable .rincon-opencode-bar-percent,
-.rincon-density-comfortable .rincon-weather-desc,
-.rincon-density-comfortable .rincon-weather-city {
+.sidedock-density-comfortable .sidedock-ports-bar-count,
+.sidedock-density-comfortable .sidedock-docker-count,
+.sidedock-density-comfortable .sidedock-opencode-bar-percent,
+.sidedock-density-comfortable .sidedock-weather-desc,
+.sidedock-density-comfortable .sidedock-weather-city {
     font-size: 11px;
 }
 
-.rincon-density-comfortable .rincon-weather-temp {
+.sidedock-density-comfortable .sidedock-weather-temp {
     font-size: 18px;
 }
 
 /* Stats processes */
-.rincon-stats-loadavg {
+.sidedock-stats-loadavg {
     color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
 }
 
-.rincon-stats-process-columns {
+.sidedock-stats-process-columns {
     spacing: 8px;
 }
 
-.rincon-stats-process-column {
+.sidedock-stats-process-column {
     spacing: 3px;
 }
 
-.rincon-stats-process-title {
+.sidedock-stats-process-title {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
     font-weight: 700;
 }
 
-.rincon-stats-process-row {
+.sidedock-stats-process-row {
     spacing: 4px;
 }
 
-.rincon-stats-process-name {
+.sidedock-stats-process-name {
     color: rgba(255, 255, 255, 0.86);
     font-size: 10px;
 }
 
-.rincon-stats-process-value {
+.sidedock-stats-process-value {
     color: rgba(255, 255, 255, 0.68);
     font-size: 10px;
     width: 40px;
 }
 
-.rincon-stats-process-kill {
+.sidedock-stats-process-kill {
     padding: 1px 2px;
     border-radius: 4px;
 }
 
-.rincon-stats-process-kill:hover {
+.sidedock-stats-process-kill:hover {
     background-color: rgba(255, 95, 95, 0.28);
 }
 
-.rincon-stats-process-kill-icon {
+.sidedock-stats-process-kill-icon {
     color: rgba(255, 255, 255, 0.62);
 }
 
 /* Copy and compact icon actions */
-.rincon-ports-icon-action,
-.rincon-docker-icon-action {
+.sidedock-ports-icon-action,
+.sidedock-docker-icon-action {
     padding: 4px 5px;
 }
 
-.rincon-docker-group-action {
+.sidedock-docker-group-action {
     padding: 2px 4px;
     border-radius: 5px;
     background-color: transparent;
 }
 
-.rincon-docker-group-action:hover {
+.sidedock-docker-group-action:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-docker-group-danger {
+.sidedock-docker-group-danger {
     background-color: rgba(255, 95, 95, 0.22);
 }
 
-.rincon-docker-log-back {
+.sidedock-docker-log-back {
     padding: 3px 5px;
 }
 
-.rincon-docker-logs {
+.sidedock-docker-logs {
     color: rgba(255, 255, 255, 0.78);
     font-size: 10px;
     font-family: monospace;
@@ -1209,52 +1211,177 @@
 }
 
 /* Weather popup additions */
-.rincon-weather-actions {
+.sidedock-weather-actions {
     spacing: 2px;
 }
 
-.rincon-weather-action {
+.sidedock-weather-action {
     padding: 4px 5px;
     border-radius: 6px;
 }
 
-.rincon-weather-action:hover {
+.sidedock-weather-action:hover {
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.rincon-weather-action-icon {
+.sidedock-weather-action-icon {
     color: rgba(255, 255, 255, 0.78);
 }
 
-.rincon-weather-updated {
+.sidedock-weather-updated {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
 }
 
-.rincon-weather-status {
+.sidedock-weather-status {
     color: rgba(255, 255, 255, 0.74);
     font-size: 11px;
 }
 
-.rincon-weather-forecast {
+.sidedock-weather-forecast {
     color: rgba(255, 255, 255, 0.72);
     font-size: 10px;
 }
 
 /* OpenCode history */
-.rincon-opencode-history-title {
+.sidedock-opencode-history-title {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
     font-weight: 700;
     margin-top: 2px;
 }
 
-.rincon-opencode-history-empty {
+.sidedock-opencode-history-empty {
     color: rgba(255, 255, 255, 0.62);
     font-size: 10px;
     padding: 4px 2px;
 }
 
-.rincon-opencode-history {
+.sidedock-opencode-history {
     padding: 0;
+}
+
+/* Pomodoro */
+.sidedock-pomodoro-bar-row {
+    spacing: 3px;
+}
+
+.sidedock-pomodoro-bar-time {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 10px;
+    font-weight: 600;
+    font-family: monospace;
+}
+
+.sidedock-pomodoro-bar-time-running {
+    color: #ffffff;
+}
+
+.sidedock-pomodoro-bar-time-paused {
+    color: #ffd166;
+}
+
+.sidedock-pomodoro-bar-time-break {
+    color: #7ee787;
+}
+
+.sidedock-density-comfortable .sidedock-pomodoro-bar-time {
+    font-size: 11px;
+}
+
+.sidedock-pomodoro-popup {
+    spacing: 8px;
+    color: #ffffff;
+    min-width: 380px;
+}
+
+.sidedock-pomodoro-header {
+    spacing: 7px;
+}
+
+.sidedock-pomodoro-title {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.sidedock-pomodoro-modes {
+    spacing: 4px;
+}
+
+.sidedock-pomodoro-mode {
+    padding: 4px 8px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11px;
+}
+
+.sidedock-pomodoro-mode:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.sidedock-pomodoro-mode-active {
+    background-color: rgba(255, 92, 92, 0.32);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.sidedock-pomodoro-mode-active:hover {
+    background-color: rgba(255, 92, 92, 0.45);
+}
+
+.sidedock-pomodoro-time {
+    color: #ffffff;
+    font-size: 34px;
+    font-weight: 700;
+    font-family: monospace;
+}
+
+.sidedock-pomodoro-subtitle {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 11px;
+}
+
+.sidedock-pomodoro-progress {
+    padding: 0;
+    margin: 2px 0;
+}
+
+.sidedock-pomodoro-actions {
+    spacing: 6px;
+}
+
+.sidedock-pomodoro-action {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 11px;
+}
+
+.sidedock-pomodoro-action:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.sidedock-pomodoro-primary {
+    background-color: rgba(255, 92, 92, 0.42);
+}
+
+.sidedock-pomodoro-primary:hover {
+    background-color: rgba(255, 92, 92, 0.56);
+}
+
+.sidedock-pomodoro-action-disabled {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.sidedock-pomodoro-action-disabled:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.sidedock-pomodoro-footer {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
 }

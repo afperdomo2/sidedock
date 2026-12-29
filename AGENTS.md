@@ -33,3 +33,15 @@ historia. Por eso aplican estas restricciones sin excepción.
 
 Estas reglas aplican a todo el repositorio, a todas las ramas y a cualquier cambio
 generado por un agente o por una persona. Ante la duda, no commitear.
+
+## Documentación relacionada
+
+- [`README.md`](README.md) — guía de uso, instalación y comandos.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — arquitectura, módulos y flujos de datos.
+- [`docs/AGENTS.md`](docs/AGENTS.md) — contexto operativo para agentes de IA y mapa
+  rápido del código.
+- [`docs/README.md`](docs/README.md) — índice de la carpeta `docs/`.
+- [`docs/architecture/README.md`](docs/architecture/README.md) — diagrama de
+  arquitectura (HTML/PNG) y créditos de iconos.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — cómo contribuir, pruebas y CI.
+- [`RUNBOOK.md`](RUNBOOK.md) — diagnóstico, recuperación y rollback.

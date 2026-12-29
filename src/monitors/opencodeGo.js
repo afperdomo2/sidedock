@@ -28,7 +28,7 @@ function parseMeter(raw) {
 
 function historyPath() {
     return GLib.build_filenamev([
-        GLib.get_user_cache_dir(), 'rincon', 'opencode-usage-history.json',
+        GLib.get_user_cache_dir(), 'sidedock', 'opencode-usage-history.json',
     ]);
 }
 
@@ -55,7 +55,7 @@ function readHistory() {
 
 function writeHistory(history) {
     try {
-        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'rincon']);
+        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'sidedock']);
         GLib.mkdir_with_parents(dir, 0o755);
         GLib.file_set_contents(historyPath(), new TextEncoder().encode(
             JSON.stringify(history)));
@@ -239,7 +239,7 @@ export class OpenCodeGoMonitor {
             const headers = message.get_request_headers();
             headers.append('Authorization', `Bearer ${key}`);
             headers.append('Accept', 'application/json');
-            headers.append('User-Agent', 'Rincon-GNOME-Extension/1.0');
+            headers.append('User-Agent', 'Sidedock-GNOME-Extension/1.0');
 
             this._session.send_and_read_async(
                 message, GLib.PRIORITY_DEFAULT, this._cancellable,

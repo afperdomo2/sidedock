@@ -53,13 +53,13 @@ function addSpin(group, settings, key, title, subtitle, lower, upper) {
     group.add(row);
 }
 
-export default class RinconPreferences extends ExtensionPreferences {
+export default class SidedockPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         window.set_default_size(680, 760);
 
         const page = new Adw.PreferencesPage({
-            title: 'Rincón',
+            title: 'Sidedock',
             icon_name: 'preferences-system-symbolic',
         });
         window.add(page);
@@ -95,6 +95,27 @@ export default class RinconPreferences extends ExtensionPreferences {
                 {value: 'presentation', label: 'Presentación'},
             ]);
 
+        const pomodoro = new Adw.PreferencesGroup({
+            title: 'Pomodoro',
+        });
+        page.add(pomodoro);
+        addSwitch(pomodoro, settings, 'show-pomodoro',
+            'Mostrar token en la barra', 'Muestra el temporizador Pomodoro.');
+        addSwitch(pomodoro, settings, 'pomodoro-hide-idle',
+            'Ocultar cuando está inactivo',
+            'Oculta el token si no hay una sesión activa o en pausa.');
+        addSpin(pomodoro, settings, 'pomodoro-work-min',
+            'Trabajo (min)', null, 1, 120);
+        addSpin(pomodoro, settings, 'pomodoro-short-min',
+            'Descanso corto (min)', null, 1, 60);
+        addSpin(pomodoro, settings, 'pomodoro-long-min',
+            'Descanso largo (min)', null, 1, 120);
+        addSpin(pomodoro, settings, 'pomodoro-long-every',
+            'Sesiones antes del descanso largo', null, 2, 12);
+        addSwitch(pomodoro, settings, 'pomodoro-auto-break',
+            'Iniciar descansos automáticamente',
+            'Empieza el descanso al terminar una sesión de trabajo.');
+
         const weather = new Adw.PreferencesGroup({
             title: 'Clima',
         });
@@ -117,7 +138,7 @@ export default class RinconPreferences extends ExtensionPreferences {
 
         const shortcuts = new Adw.PreferencesGroup({
             title: 'Atajos',
-            description: 'Super+Alt+R cicla entre los paneles visibles.',
+            description: 'Super+Alt+R cicla entre los paneles visibles; Super+Alt+P inicia o pausa Pomodoro.',
         });
         page.add(shortcuts);
     }

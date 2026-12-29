@@ -65,7 +65,7 @@ export class DockerPopup {
         this._valueUpdates = [];
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
-        this._menu.box.add_style_class_name('rincon-docker-menu');
+        this._menu.box.add_style_class_name('sidedock-docker-menu');
         Main.uiGroup.add_child(this._menu.actor);
         this._menu.actor.hide();
 
@@ -74,7 +74,7 @@ export class DockerPopup {
 
         this._content = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-popup',
+            style_class: 'sidedock-docker-popup',
             visible: true,
         });
         this._menu.box.add_child(this._content);
@@ -252,17 +252,17 @@ export class DockerPopup {
 
         const header = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-header',
+            style_class: 'sidedock-docker-header',
         });
 
         const titleRow = new St.BoxLayout({
-            style_class: 'rincon-docker-title-row',
+            style_class: 'sidedock-docker-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        titleRow.add_child(localIcon('docker-symbolic.svg', 22, 'rincon-docker-popup-logo'));
+        titleRow.add_child(localIcon('docker-symbolic.svg', 22, 'sidedock-docker-popup-logo'));
         titleRow.add_child(new St.Label({
             text: 'Docker',
-            style_class: 'rincon-docker-title',
+            style_class: 'sidedock-docker-title',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         header.add_child(titleRow);
@@ -270,7 +270,7 @@ export class DockerPopup {
         if (!state.available) {
             header.add_child(new St.Label({
                 text: 'Docker no está disponible',
-                style_class: 'rincon-docker-empty',
+                style_class: 'sidedock-docker-empty',
             }));
             this._content.add_child(header);
             return;
@@ -278,7 +278,7 @@ export class DockerPopup {
 
         const summaryLabel = new St.Label({
             text: this._summaryText(),
-            style_class: 'rincon-docker-summary',
+            style_class: 'sidedock-docker-summary',
         });
         header.add_child(summaryLabel);
         this._valueUpdates.push(() => {
@@ -287,10 +287,10 @@ export class DockerPopup {
 
         const diskGrid = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-disk-grid',
+            style_class: 'sidedock-docker-disk-grid',
         });
-        const diskRow1 = new St.BoxLayout({style_class: 'rincon-docker-disk-row'});
-        const diskRow2 = new St.BoxLayout({style_class: 'rincon-docker-disk-row'});
+        const diskRow1 = new St.BoxLayout({style_class: 'sidedock-docker-disk-row'});
+        const diskRow2 = new St.BoxLayout({style_class: 'sidedock-docker-disk-row'});
         diskRow1.add_child(this._makeDiskStat('folder-symbolic', 'Imágenes', 'images'));
         diskRow1.add_child(this._makeDiskStat('package-x-generic-symbolic', 'Contenedores', 'containers'));
         diskRow2.add_child(this._makeDiskStat('drive-harddisk-symbolic', 'Volúmenes', 'volumes'));
@@ -304,7 +304,7 @@ export class DockerPopup {
 
         const rowsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-rows',
+            style_class: 'sidedock-docker-rows',
         });
 
         let rowCount = 0;
@@ -315,7 +315,7 @@ export class DockerPopup {
                 text: this._showAll
                     ? 'No hay contenedores'
                     : 'No hay contenedores activos. Cambia a «Todos» para ver los detenidos.',
-                style_class: 'rincon-docker-empty',
+                style_class: 'sidedock-docker-empty',
                 width: 356,
             }));
             rowCount = 1;
@@ -363,7 +363,7 @@ export class DockerPopup {
         const contentHeight = rowCount * ROW_HEIGHT + groupCount * GROUP_HEIGHT + 6;
         const scrollHeight = Math.min(contentHeight, MAX_LIST_HEIGHT);
         const scroll = new St.ScrollView({
-            style_class: 'rincon-docker-scroll',
+            style_class: 'sidedock-docker-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             height: scrollHeight,
@@ -391,23 +391,23 @@ export class DockerPopup {
 
     _makeDiskStat(iconName, labelText, valueKey) {
         const box = new St.BoxLayout({
-            style_class: 'rincon-docker-disk-item',
+            style_class: 'sidedock-docker-disk-item',
             width: 176,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        box.add_child(this._makeIcon(iconName, 15, 'rincon-docker-disk-icon'));
+        box.add_child(this._makeIcon(iconName, 15, 'sidedock-docker-disk-icon'));
         const text = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-disk-text',
+            style_class: 'sidedock-docker-disk-text',
             y_align: Clutter.ActorAlign.CENTER,
         });
         text.add_child(new St.Label({
             text: labelText,
-            style_class: 'rincon-docker-disk-label',
+            style_class: 'sidedock-docker-disk-label',
         }));
         const valueLabel = new St.Label({
             text: formatBytes((this._state?.disk ?? {})[valueKey] ?? 0),
-            style_class: 'rincon-docker-disk-value',
+            style_class: 'sidedock-docker-disk-value',
         });
         text.add_child(valueLabel);
         box.add_child(text);
@@ -419,11 +419,11 @@ export class DockerPopup {
 
     _makeControls(state) {
         const controls = new St.BoxLayout({
-            style_class: 'rincon-docker-controls',
+            style_class: 'sidedock-docker-controls',
             y_align: Clutter.ActorAlign.CENTER,
         });
         const filters = new St.BoxLayout({
-            style_class: 'rincon-docker-filters',
+            style_class: 'sidedock-docker-filters',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -442,22 +442,22 @@ export class DockerPopup {
         });
 
         const groupContent = new St.BoxLayout({
-            style_class: 'rincon-action-content',
+            style_class: 'sidedock-action-content',
             y_align: Clutter.ActorAlign.CENTER,
         });
         groupContent.add_child(this._makeIcon(
             'view-list-symbolic', 13,
             this._grouped
-                ? 'rincon-docker-toggle-icon rincon-docker-toggle-icon-active'
-                : 'rincon-docker-toggle-icon'));
+                ? 'sidedock-docker-toggle-icon sidedock-docker-toggle-icon-active'
+                : 'sidedock-docker-toggle-icon'));
         groupContent.add_child(new St.Label({
             text: 'Agrupar',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         const groupToggle = new St.Button({
             style_class: this._grouped
-                ? 'rincon-docker-toggle rincon-docker-toggle-active'
-                : 'rincon-docker-toggle',
+                ? 'sidedock-docker-toggle sidedock-docker-toggle-active'
+                : 'sidedock-docker-toggle',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -470,12 +470,12 @@ export class DockerPopup {
         controls.add_child(groupToggle);
 
         const refresh = new St.Button({
-            style_class: 'rincon-docker-refresh',
+            style_class: 'sidedock-docker-refresh',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: 'Actualizar contenedores',
-            child: this._makeIcon('view-refresh-symbolic', 14, 'rincon-docker-refresh-icon'),
+            child: this._makeIcon('view-refresh-symbolic', 14, 'sidedock-docker-refresh-icon'),
         });
         refresh.connect('clicked', () => this._refresh());
         controls.add_child(refresh);
@@ -485,8 +485,8 @@ export class DockerPopup {
     _makeFilterButton(text, active, callback) {
         const button = new St.Button({
             style_class: active
-                ? 'rincon-docker-filter rincon-docker-filter-active'
-                : 'rincon-docker-filter',
+                ? 'sidedock-docker-filter sidedock-docker-filter-active'
+                : 'sidedock-docker-filter',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -514,26 +514,26 @@ export class DockerPopup {
 
     _makeGroupHeader(title, items) {
         const header = new St.BoxLayout({
-            style_class: 'rincon-docker-group',
+            style_class: 'sidedock-docker-group',
             y_align: Clutter.ActorAlign.CENTER,
         });
         const name = new St.Label({
             text: title,
-            style_class: 'rincon-docker-group-name',
+            style_class: 'sidedock-docker-group-name',
             x_expand: true,
         });
         ellipsize(name);
         header.add_child(name);
         header.add_child(new St.Label({
             text: String(items.length),
-            style_class: 'rincon-docker-group-count',
+            style_class: 'sidedock-docker-group-count',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         const workingDir = items.find(item => item.composeWorkingDir)?.composeWorkingDir;
         if (workingDir) {
             header.add_child(this._makeIconAction(
                 'edit-copy-symbolic', 'Copiar ruta del proyecto',
-                () => copyText(workingDir), 'rincon-docker-group-action'));
+                () => copyText(workingDir), 'sidedock-docker-group-action'));
         }
         const ids = items.map(item => item.id);
         const anyRunning = items.some(item => item.running);
@@ -542,17 +542,17 @@ export class DockerPopup {
             header.add_child(this._makeIconAction(
                 'media-playback-start-symbolic', `Iniciar ${title}`,
                 () => this._monitor?.startContainers?.(ids),
-                'rincon-docker-group-action'));
+                'sidedock-docker-group-action'));
         }
         if (anyRunning) {
             header.add_child(this._makeIconAction(
                 'media-playback-stop-symbolic', `Detener ${title}`,
                 () => this._monitor?.stopContainers?.(ids),
-                'rincon-docker-group-action rincon-docker-group-danger'));
+                'sidedock-docker-group-action sidedock-docker-group-danger'));
             header.add_child(this._makeIconAction(
                 'view-refresh-symbolic', `Reiniciar ${title}`,
                 () => this._monitor?.restartContainers?.(ids),
-                'rincon-docker-group-action'));
+                'sidedock-docker-group-action'));
         }
         return header;
     }
@@ -560,24 +560,24 @@ export class DockerPopup {
     _makeRow(container) {
         const tone = container.statusTone || (container.running ? 'running' : 'exited');
         const row = new St.BoxLayout({
-            style_class: 'rincon-docker-row',
+            style_class: 'sidedock-docker-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
 
         row.add_child(this._makeIcon(
             TONE_ICONS[tone] ?? 'system-shutdown-symbolic', 16,
-            `rincon-docker-state-icon rincon-docker-state-${tone}`));
+            `sidedock-docker-state-icon sidedock-docker-state-${tone}`));
 
         const info = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-docker-info',
+            style_class: 'sidedock-docker-info',
             width: INFO_WIDTH,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
         const name = new St.Label({
             text: container.name || container.id.slice(0, 12),
-            style_class: 'rincon-docker-name',
+            style_class: 'sidedock-docker-name',
             x_expand: true,
         });
         ellipsize(name);
@@ -585,7 +585,7 @@ export class DockerPopup {
 
         const status = new St.Label({
             text: this._statusText(container),
-            style_class: `rincon-docker-status rincon-docker-status-${tone}`,
+            style_class: `sidedock-docker-status sidedock-docker-status-${tone}`,
             x_expand: true,
         });
         ellipsize(status);
@@ -600,7 +600,7 @@ export class DockerPopup {
         if (container.image) {
             const image = new St.Label({
                 text: container.image,
-                style_class: 'rincon-docker-image',
+                style_class: 'sidedock-docker-image',
                 x_expand: true,
             });
             ellipsize(image);
@@ -609,7 +609,7 @@ export class DockerPopup {
         row.add_child(info);
 
         const actions = new St.BoxLayout({
-            style_class: 'rincon-docker-actions',
+            style_class: 'sidedock-docker-actions',
             y_align: Clutter.ActorAlign.CENTER,
         });
         actions.add_child(this._makeIconAction(
@@ -620,7 +620,7 @@ export class DockerPopup {
             () => copyText(container.id)));
 
         if (container.running) {
-            actions.add_child(this._makeActionButton('Detener', 'rincon-docker-danger',
+            actions.add_child(this._makeActionButton('Detener', 'sidedock-docker-danger',
                 () => this._monitor.stopContainer(container.id),
                 'media-playback-stop-symbolic'));
             actions.add_child(this._makeActionButton('Reiniciar', null,
@@ -639,13 +639,13 @@ export class DockerPopup {
     _makeIconAction(iconName, accessibleName, callback, extraClass = null) {
         const button = new St.Button({
             style_class: extraClass
-                ? `rincon-docker-action rincon-docker-icon-action ${extraClass}`
-                : 'rincon-docker-action rincon-docker-icon-action',
+                ? `sidedock-docker-action sidedock-docker-icon-action ${extraClass}`
+                : 'sidedock-docker-action sidedock-docker-icon-action',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: accessibleName,
-            child: this._makeIcon(iconName, 12, 'rincon-action-icon'),
+            child: this._makeIcon(iconName, 12, 'sidedock-action-icon'),
         });
         button.connect('clicked', () => callback());
         return button;
@@ -693,10 +693,10 @@ export class DockerPopup {
         this._clear();
 
         const header = new St.BoxLayout({
-            style_class: 'rincon-docker-header',
+            style_class: 'sidedock-docker-header',
         });
         const titleRow = new St.BoxLayout({
-            style_class: 'rincon-docker-title-row',
+            style_class: 'sidedock-docker-title-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
         const back = this._makeIconAction(
@@ -707,11 +707,11 @@ export class DockerPopup {
                 this._pendingScrollReset = true;
                 this._render(this._monitor.state);
             });
-        back.add_style_class_name('rincon-docker-log-back');
+        back.add_style_class_name('sidedock-docker-log-back');
         titleRow.add_child(back);
         titleRow.add_child(new St.Label({
             text: `Logs · ${view.name}`,
-            style_class: 'rincon-docker-title',
+            style_class: 'sidedock-docker-title',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
@@ -727,11 +727,11 @@ export class DockerPopup {
             text = 'Sin salida en los últimos 80 registros.';
         const logLabel = new St.Label({
             text,
-            style_class: 'rincon-docker-logs',
+            style_class: 'sidedock-docker-logs',
         });
         logLabel.clutter_text.line_wrap = true;
         const scroll = new St.ScrollView({
-            style_class: 'rincon-docker-scroll',
+            style_class: 'sidedock-docker-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             height: MAX_LIST_HEIGHT,
@@ -743,19 +743,19 @@ export class DockerPopup {
 
     _makeActionButton(text, extraClass, callback, iconName = null) {
         const content = new St.BoxLayout({
-            style_class: 'rincon-action-content',
+            style_class: 'sidedock-action-content',
             y_align: Clutter.ActorAlign.CENTER,
         });
         if (iconName)
-            content.add_child(this._makeIcon(iconName, 12, 'rincon-action-icon'));
+            content.add_child(this._makeIcon(iconName, 12, 'sidedock-action-icon'));
         content.add_child(new St.Label({
             text,
             y_align: Clutter.ActorAlign.CENTER,
         }));
         const button = new St.Button({
             style_class: extraClass
-                ? `rincon-docker-action ${extraClass}`
-                : 'rincon-docker-action',
+                ? `sidedock-docker-action ${extraClass}`
+                : 'sidedock-docker-action',
             reactive: true,
             track_hover: true,
             can_focus: false,

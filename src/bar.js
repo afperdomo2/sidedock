@@ -14,6 +14,8 @@ import {MediaController} from './monitors/media.js';
 import {OpenCodeGoMonitor} from './monitors/opencodeGo.js';
 import {OpenCodeGoPopup} from './popups/opencodeGoPopup.js';
 import {EXTENSION_DIR} from './paths.js';
+import {PomodoroMonitor} from './monitors/pomodoro.js';
+import {PomodoroPopup} from './popups/pomodoroPopup.js';
 import {PortMonitor} from './monitors/ports.js';
 import {PortPopup} from './popups/portsPopup.js';
 import {StatsMonitor, formatMemory} from './monitors/stats.js';
@@ -56,6 +58,13 @@ function localIcon(iconFile, size, styleClass) {
     });
 }
 
+function formatTimer(totalSeconds) {
+    const seconds = Math.max(0, Math.ceil(totalSeconds ?? 0));
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}
+
 function roundedRect(cr, x, y, width, height, radius) {
     const r = Math.max(0, Math.min(radius, width / 2, height / 2));
     cr.newSubPath();
@@ -70,7 +79,7 @@ function roundedRect(cr, x, y, width, height, radius) {
  * Floating bar: builds the actor, handles dragging from the grip and
  * persists its position through GSettings.
  */
-export class RinconBar {
+export class SidedockBar {
     constructor(settings) {
         this._settings = settings;
         this._destroyed = false;
@@ -106,6 +115,7 @@ export class RinconBar {
         this._dockerState = null;
         this._opencodeState = null;
         this._weatherState = null;
+        this._pomodoroState = null;
         this._tokenTooltip = null;
         this._tokenHoverKey = null;
         this._tokenHoverActor = null;
@@ -133,8 +143,8 @@ export class RinconBar {
         this._opencodeStatus = null;
 
         this.actor = new St.BoxLayout({
-            name: 'rinconBar',
-            style_class: 'rincon-bar',
+            name: 'sidedockBar',
+            style_class: 'sidedock-bar',
             orientation: Clutter.Orientation.HORIZONTAL,
             reactive: true,
             track_hover: true,
@@ -143,8 +153,8 @@ export class RinconBar {
         });
 
         this._handle = new St.Bin({
-            name: 'rinconHandle',
-            style_class: 'rincon-handle',
+            name: 'sidedockHandle',
+            style_class: 'sidedock-handle',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -153,7 +163,7 @@ export class RinconBar {
         });
         this._handleLabel = new St.Label({
             text: HANDLE_DOTS,
-            style_class: 'rincon-handle-icon',
+            style_class: 'sidedock-handle-icon',
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -165,7 +175,7 @@ export class RinconBar {
         this.actor.add_child(this._handle);
 
         this._mediaSection = new St.BoxLayout({
-            style_class: 'rincon-media-section',
+            style_class: 'sidedock-media-section',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.actor.add_child(this._mediaSection);
@@ -173,26 +183,26 @@ export class RinconBar {
         this._coverIcon = new St.Icon({
             icon_name: 'folder-music-symbolic',
             icon_size: 40,
-            style_class: 'rincon-cover',
+            style_class: 'sidedock-cover',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._mediaSection.add_child(this._coverIcon);
 
         this._mediaMain = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-media-main',
+            style_class: 'sidedock-media-main',
             width: MEDIA_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
 
         this._titleRow = new St.BoxLayout({
-            style_class: 'rincon-title-row',
+            style_class: 'sidedock-title-row',
             width: MEDIA_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._titleLabel = new St.Label({
             text: 'Sin reproducción',
-            style_class: 'rincon-track-title',
+            style_class: 'sidedock-track-title',
             width: TITLE_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -201,7 +211,7 @@ export class RinconBar {
         this._titleRow.add_child(this._titleLabel);
 
         this._equalizer = new St.DrawingArea({
-            style_class: 'rincon-equalizer',
+            style_class: 'sidedock-equalizer',
             width: EQUALIZER_WIDTH,
             height: EQUALIZER_HEIGHT,
             x_align: Clutter.ActorAlign.END,
@@ -213,7 +223,7 @@ export class RinconBar {
         this._mediaMain.add_child(this._titleRow);
 
         this._progressTrack = new St.DrawingArea({
-            style_class: 'rincon-progress-track',
+            style_class: 'sidedock-progress-track',
             width: MEDIA_WIDTH,
             height: PROGRESS_TRACK_HEIGHT,
             reactive: true,
@@ -242,7 +252,7 @@ export class RinconBar {
         this._mediaMain.add_child(this._progressTrack);
 
         this._controlsRow = new St.BoxLayout({
-            style_class: 'rincon-controls-row',
+            style_class: 'sidedock-controls-row',
             width: MEDIA_WIDTH,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -250,7 +260,7 @@ export class RinconBar {
         this._mediaSection.add_child(this._mediaMain);
 
         this._mediaBox = new St.BoxLayout({
-            style_class: 'rincon-media',
+            style_class: 'sidedock-media',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._prevButton = this._makeMediaButton(
@@ -266,18 +276,18 @@ export class RinconBar {
         this._controlsRow.add_child(this._mediaBox);
 
         this._volumeBox = new St.BoxLayout({
-            style_class: 'rincon-volume',
+            style_class: 'sidedock-volume',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._volumeButton = new St.Button({
-            style_class: 'rincon-button rincon-volume-button',
+            style_class: 'sidedock-button sidedock-volume-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
             accessible_name: 'Silenciar o activar sonido',
             child: new St.Icon({
                 icon_name: 'audio-volume-muted-symbolic',
-                style_class: 'rincon-media-icon',
+                style_class: 'sidedock-media-icon',
                 icon_size: 14,
             }),
         });
@@ -297,7 +307,7 @@ export class RinconBar {
             return Clutter.EVENT_PROPAGATE;
         });
         this._volumeTrack = new St.DrawingArea({
-            style_class: 'rincon-volume-track',
+            style_class: 'sidedock-volume-track',
             width: VOLUME_TRACK_WIDTH,
             height: VOLUME_TRACK_HEIGHT,
             reactive: true,
@@ -329,14 +339,14 @@ export class RinconBar {
 
         this._rightSeparator = new St.Label({
             text: '\u2502',
-            style_class: 'rincon-separator',
+            style_class: 'sidedock-separator',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.actor.add_child(this._rightSeparator);
 
         this._statsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-stats-card',
+            style_class: 'sidedock-stats-card',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._cpuChip = this._makeStatChip(
@@ -349,7 +359,7 @@ export class RinconBar {
         this._statsBox.add_child(this._ramChip.box);
         this._statsBox.add_child(this._swapChip.box);
         this._statsButton = new St.Button({
-            style_class: 'rincon-stats-button',
+            style_class: 'sidedock-stats-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -359,19 +369,19 @@ export class RinconBar {
         this.actor.add_child(this._statsButton);
         this._tokensSeparator = new St.Label({
             text: '\u2502',
-            style_class: 'rincon-separator',
+            style_class: 'sidedock-separator',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.actor.add_child(this._tokensSeparator);
 
         this._statsTooltip = new St.Label({
-            style_class: 'rincon-stats-tooltip',
+            style_class: 'sidedock-stats-tooltip',
             reactive: false,
             visible: false,
         });
         Main.uiGroup.add_child(this._statsTooltip);
         this._tokenTooltip = new St.Label({
-            style_class: 'rincon-stats-tooltip',
+            style_class: 'sidedock-stats-tooltip',
             reactive: false,
             visible: false,
         });
@@ -379,33 +389,33 @@ export class RinconBar {
 
         this._statusCluster = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-status-cluster',
+            style_class: 'sidedock-status-cluster',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._servicesStrip = new St.BoxLayout({
-            style_class: 'rincon-services-strip',
+            style_class: 'sidedock-services-strip',
             y_align: Clutter.ActorAlign.CENTER,
         });
 
         const opencodeRow = new St.BoxLayout({
-            style_class: 'rincon-opencode-bar-row',
+            style_class: 'sidedock-opencode-bar-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
         opencodeRow.add_child(localIcon(
-            'opencode-go-symbolic.svg', 12, 'rincon-opencode-bar-logo'));
+            'opencode-go-symbolic.svg', 12, 'sidedock-opencode-bar-logo'));
         opencodeRow.add_child(new St.Label({
             text: 'OpenCode',
-            style_class: 'rincon-opencode-bar-title',
+            style_class: 'sidedock-opencode-bar-title',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         this._opencodePercentLabel = new St.Label({
             text: '--%',
-            style_class: 'rincon-opencode-bar-percent',
+            style_class: 'sidedock-opencode-bar-percent',
             y_align: Clutter.ActorAlign.CENTER,
         });
         opencodeRow.add_child(this._opencodePercentLabel);
         this._opencodeButton = new St.Button({
-            style_class: 'rincon-button rincon-opencode-bar-button',
+            style_class: 'sidedock-button sidedock-opencode-bar-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -415,30 +425,30 @@ export class RinconBar {
         this._servicesStrip.add_child(this._opencodeButton);
         this._dotAfterOpenCode = new St.Label({
             text: '·',
-            style_class: 'rincon-token-dot',
+            style_class: 'sidedock-token-dot',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._servicesStrip.add_child(this._dotAfterOpenCode);
 
         const portsChip = new St.BoxLayout({
-            style_class: 'rincon-ports-bar-chip',
+            style_class: 'sidedock-ports-bar-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
         portsChip.add_child(localIcon(
-            'port-symbolic.svg', 12, 'rincon-ports-bar-logo'));
+            'port-symbolic.svg', 12, 'sidedock-ports-bar-logo'));
         portsChip.add_child(new St.Label({
             text: 'Puertos',
-            style_class: 'rincon-ports-bar-title',
+            style_class: 'sidedock-ports-bar-title',
             y_align: Clutter.ActorAlign.CENTER,
         }));
         this._portsCountLabel = new St.Label({
             text: 'ninguno',
-            style_class: 'rincon-ports-bar-count',
+            style_class: 'sidedock-ports-bar-count',
             y_align: Clutter.ActorAlign.CENTER,
         });
         portsChip.add_child(this._portsCountLabel);
         this._portsButton = new St.Button({
-            style_class: 'rincon-button rincon-ports-bar-button',
+            style_class: 'sidedock-button sidedock-ports-bar-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -448,24 +458,24 @@ export class RinconBar {
         this._servicesStrip.add_child(this._portsButton);
         this._dotAfterPorts = new St.Label({
             text: '·',
-            style_class: 'rincon-token-dot',
+            style_class: 'sidedock-token-dot',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._servicesStrip.add_child(this._dotAfterPorts);
 
         const dockerChip = new St.BoxLayout({
-            style_class: 'rincon-docker-chip',
+            style_class: 'sidedock-docker-chip',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        dockerChip.add_child(localIcon('container-symbolic.svg', 12, 'rincon-docker-logo'));
+        dockerChip.add_child(localIcon('container-symbolic.svg', 12, 'sidedock-docker-logo'));
         this._dockerTitleLabel = new St.Label({
             text: 'Docker',
-            style_class: 'rincon-docker-title-small',
+            style_class: 'sidedock-docker-title-small',
             y_align: Clutter.ActorAlign.CENTER,
         });
         dockerChip.add_child(this._dockerTitleLabel);
         this._dockerDot = new St.Bin({
-            style_class: 'rincon-docker-dot rincon-docker-dot-off',
+            style_class: 'sidedock-docker-dot sidedock-docker-dot-off',
             width: 6,
             height: 6,
             y_align: Clutter.ActorAlign.CENTER,
@@ -473,12 +483,12 @@ export class RinconBar {
         dockerChip.add_child(this._dockerDot);
         this._dockerCountLabel = new St.Label({
             text: '—',
-            style_class: 'rincon-docker-count',
+            style_class: 'sidedock-docker-count',
             y_align: Clutter.ActorAlign.CENTER,
         });
         dockerChip.add_child(this._dockerCountLabel);
         this._dockerButton = new St.Button({
-            style_class: 'rincon-button rincon-docker-button',
+            style_class: 'sidedock-button sidedock-docker-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -486,21 +496,48 @@ export class RinconBar {
             child: dockerChip,
         });
         this._servicesStrip.add_child(this._dockerButton);
+        this._dotAfterDocker = new St.Label({
+            text: '·',
+            style_class: 'sidedock-token-dot',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._servicesStrip.add_child(this._dotAfterDocker);
+
+        const pomodoroRow = new St.BoxLayout({
+            style_class: 'sidedock-pomodoro-bar-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        pomodoroRow.add_child(localIcon('tomato.svg', 13, 'sidedock-pomodoro-bar-icon'));
+        this._pomodoroTimeLabel = new St.Label({
+            text: '25:00',
+            style_class: 'sidedock-pomodoro-bar-time',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        pomodoroRow.add_child(this._pomodoroTimeLabel);
+        this._pomodoroButton = new St.Button({
+            style_class: 'sidedock-button sidedock-pomodoro-bar-button',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Pomodoro',
+            child: pomodoroRow,
+        });
+        this._servicesStrip.add_child(this._pomodoroButton);
         this._statusCluster.add_child(this._servicesStrip);
 
         this._weatherBox = new St.BoxLayout({
-            style_class: 'rincon-weather',
+            style_class: 'sidedock-weather',
             y_align: Clutter.ActorAlign.CENTER,
         });
         const weatherCurrent = new St.BoxLayout({
-            style_class: 'rincon-weather-current',
+            style_class: 'sidedock-weather-current',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._weatherIcon = localIcon('weather/cloudy.svg', 26, 'rincon-weather-icon');
+        this._weatherIcon = localIcon('weather/cloudy.svg', 26, 'sidedock-weather-icon');
         weatherCurrent.add_child(this._weatherIcon);
         this._weatherTemp = new St.Label({
             text: '--°',
-            style_class: 'rincon-weather-temp',
+            style_class: 'sidedock-weather-temp',
             y_align: Clutter.ActorAlign.CENTER,
         });
         weatherCurrent.add_child(this._weatherTemp);
@@ -508,17 +545,17 @@ export class RinconBar {
 
         const weatherText = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'rincon-weather-text',
+            style_class: 'sidedock-weather-text',
         });
         this._weatherDesc = new St.Label({
             text: 'Clima --',
-            style_class: 'rincon-weather-desc',
+            style_class: 'sidedock-weather-desc',
             width: WEATHER_DESC_WIDTH,
         });
         weatherText.add_child(this._weatherDesc);
         this._weatherCity = new St.Label({
             text: '',
-            style_class: 'rincon-weather-city',
+            style_class: 'sidedock-weather-city',
             width: WEATHER_CITY_WIDTH,
         });
         weatherText.add_child(this._weatherCity);
@@ -528,7 +565,7 @@ export class RinconBar {
             label.clutter_text.line_wrap = false;
         }
         this._weatherButton = new St.Button({
-            style_class: 'rincon-button rincon-weather-button',
+            style_class: 'sidedock-button sidedock-weather-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -542,6 +579,7 @@ export class RinconBar {
         this._attachTokenTooltip('opencode', this._opencodeButton);
         this._attachTokenTooltip('ports', this._portsButton);
         this._attachTokenTooltip('docker', this._dockerButton);
+        this._attachTokenTooltip('pomodoro', this._pomodoroButton);
         this._attachTokenTooltip('weather', this._weatherButton);
 
         this._panGesture = new Clutter.PanGesture({
@@ -627,6 +665,22 @@ export class RinconBar {
         this._opencodeButton.connect('clicked', () => this._opencodePopup?.toggle());
         this._updateOpenCodeState(this._opencodeMonitor.state);
 
+        this._pomodoroMonitor = new PomodoroMonitor(
+            this._settings,
+            state => this._updatePomodoroState(state),
+            (title, body) => {
+                try {
+                    if (typeof Main.notify === 'function')
+                        Main.notify(title, body);
+                } catch {
+                    // Notifications are best effort.
+                }
+            });
+        this._pomodoroPopup = new PomodoroPopup(
+            this._pomodoroButton, this._pomodoroMonitor);
+        this._pomodoroButton.connect('clicked', () => this._pomodoroPopup?.toggle());
+        this._updatePomodoroState(this._pomodoroMonitor.state);
+
         this._applyDensity();
         this._updateVisibility();
         this._registerKeybinding();
@@ -640,6 +694,8 @@ export class RinconBar {
             ['show-docker', () => this._updateVisibility()],
             ['show-opencode', () => this._updateVisibility()],
             ['show-weather', () => this._updateVisibility()],
+            ['show-pomodoro', () => this._updateVisibility()],
+            ['pomodoro-hide-idle', () => this._updateVisibility()],
             ['stats-interval', () => this._stats?.setInterval(
                 this._settings.get_int('stats-interval'))],
             ['ports-interval', () => this._portsMonitor?.setInterval(
@@ -662,9 +718,9 @@ export class RinconBar {
 
     _profileAllows(profile, key) {
         if (profile === 'work')
-            return ['stats', 'ports', 'docker', 'opencode'].includes(key);
+            return ['stats', 'ports', 'docker', 'opencode', 'pomodoro'].includes(key);
         if (profile === 'personal')
-            return ['stats', 'opencode', 'weather'].includes(key);
+            return ['stats', 'opencode', 'weather', 'pomodoro'].includes(key);
         if (profile === 'presentation')
             return false;
         return true;
@@ -687,6 +743,10 @@ export class RinconBar {
                 (!autoHide || this._relevant.opencode),
             weather: allow('weather') && settings.get_boolean('show-weather') &&
                 (!autoHide || this._relevant.weather),
+            pomodoro: allow('pomodoro') &&
+                settings.get_boolean('show-pomodoro') &&
+                (!settings.get_boolean('pomodoro-hide-idle') ||
+                    (this._pomodoroState?.phase && this._pomodoroState.phase !== 'idle')),
         };
         this._visibleTokens = show;
         if (this._statsButton)
@@ -699,13 +759,21 @@ export class RinconBar {
             this._opencodeButton.visible = show.opencode;
         if (this._weatherButton)
             this._weatherButton.visible = show.weather;
-        const anyService = show.opencode || show.ports || show.docker;
+        if (this._pomodoroButton)
+            this._pomodoroButton.visible = Boolean(show.pomodoro);
+        const anyService = show.opencode || show.ports || show.docker || show.pomodoro;
         if (this._servicesStrip)
             this._servicesStrip.visible = anyService;
-        if (this._dotAfterOpenCode)
-            this._dotAfterOpenCode.visible = show.opencode && (show.ports || show.docker);
-        if (this._dotAfterPorts)
-            this._dotAfterPorts.visible = show.ports && show.docker;
+        if (this._dotAfterOpenCode) {
+            this._dotAfterOpenCode.visible = show.opencode &&
+                (show.ports || show.docker || show.pomodoro);
+        }
+        if (this._dotAfterPorts) {
+            this._dotAfterPorts.visible = show.ports &&
+                (show.docker || show.pomodoro);
+        }
+        if (this._dotAfterDocker)
+            this._dotAfterDocker.visible = show.docker && show.pomodoro;
         if (this._statusCluster)
             this._statusCluster.visible = anyService || show.weather;
         if (this._rightSeparator)
@@ -724,6 +792,7 @@ export class RinconBar {
             ['docker', this._dockerPopup],
             ['opencode', this._opencodePopup],
             ['weather', this._weatherPopup],
+            ['pomodoro', this._pomodoroPopup],
         ]) {
             if (!show[key] && popup?.isOpen)
                 popup.toggle();
@@ -734,9 +803,9 @@ export class RinconBar {
         if (!this.actor || !this._settings || this._destroyed)
             return;
         if (this._settings.get_string('density') === 'comfortable')
-            this.actor.add_style_class_name('rincon-density-comfortable');
+            this.actor.add_style_class_name('sidedock-density-comfortable');
         else
-            this.actor.remove_style_class_name('rincon-density-comfortable');
+            this.actor.remove_style_class_name('sidedock-density-comfortable');
     }
 
     _registerKeybinding() {
@@ -745,7 +814,14 @@ export class RinconBar {
                 'cycle-panels', this._settings, Meta.KeyBindingFlags.NONE,
                 Shell.ActionMode.NORMAL, () => this._cyclePanels());
         } catch (e) {
-            console.warn(`[rincon] No se pudo registrar el atajo: ${e.message}`);
+            console.warn(`[sidedock] No se pudo registrar el atajo de paneles: ${e.message}`);
+        }
+        try {
+            Main.wm.addKeybinding(
+                'toggle-pomodoro', this._settings, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL, () => this._pomodoroMonitor?.toggle());
+        } catch (e) {
+            console.warn(`[sidedock] No se pudo registrar el atajo de Pomodoro: ${e.message}`);
         }
     }
 
@@ -757,6 +833,7 @@ export class RinconBar {
             ['ports', this._portsPopup],
             ['docker', this._dockerPopup],
             ['opencode', this._opencodePopup],
+            ['pomodoro', this._pomodoroPopup],
             ['weather', this._weatherPopup],
         ].filter(([key, popup]) => popup && this._visibleTokens[key]);
         if (!entries.length)
@@ -828,6 +905,22 @@ export class RinconBar {
             return `Docker: ${state.activeCount} activos de ${state.totalCount} · ` +
                 `${formatBytes(state.memoryBytes)} RAM · ` +
                 `${formatBytes(state.diskBytes)} en disco`;
+        }
+        case 'pomodoro': {
+            const state = this._pomodoroState;
+            if (!state)
+                return 'Pomodoro: sin datos';
+            const time = formatTimer(state.remainingSeconds);
+            if (state.phase === 'idle')
+                return `Pomodoro: inactivo · ${time} para iniciar`;
+            const phase = state.phase === 'work'
+                ? 'Trabajo'
+                : state.phase === 'long' ? 'Descanso largo' : 'Descanso corto';
+            const status = state.running ? 'en curso' : 'en pausa';
+            const session = state.phase === 'work'
+                ? ` · sesión ${(state.completed % state.longEvery) + 1} de ${state.longEvery}`
+                : '';
+            return `Pomodoro: ${phase} ${status} · ${time}${session}`;
         }
         case 'weather': {
             const state = this._weatherState;
@@ -933,16 +1026,16 @@ export class RinconBar {
         const icon = local
             ? new St.Icon({
                 gicon: new Gio.FileIcon({file: localIconFile(iconName)}),
-                style_class: 'rincon-media-icon',
+                style_class: 'sidedock-media-icon',
                 icon_size: 15,
             })
             : new St.Icon({
                 icon_name: iconName,
-                style_class: 'rincon-media-icon',
+                style_class: 'sidedock-media-icon',
                 icon_size: 15,
             });
         const button = new St.Button({
-            style_class: 'rincon-button',
+            style_class: 'sidedock-button',
             reactive: true,
             track_hover: true,
             can_focus: false,
@@ -955,21 +1048,21 @@ export class RinconBar {
 
     _makeStatChip(iconFile, initialText, color, key) {
         const box = new St.BoxLayout({
-            style_class: 'rincon-stat-chip',
+            style_class: 'sidedock-stat-chip',
             reactive: true,
             track_hover: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        const icon = localIcon(iconFile, 12, 'rincon-stat-icon');
+        const icon = localIcon(iconFile, 12, 'sidedock-stat-icon');
         const value = new St.Label({
             text: initialText,
-            style_class: 'rincon-stat',
+            style_class: 'sidedock-stat',
             width: 32,
             y_align: Clutter.ActorAlign.CENTER,
         });
         value.clutter_text.x_align = Clutter.ActorAlign.END;
         const bar = new St.DrawingArea({
-            style_class: 'rincon-stat-bar',
+            style_class: 'sidedock-stat-bar',
             width: 32,
             height: 4,
             y_align: Clutter.ActorAlign.CENTER,
@@ -1301,7 +1394,7 @@ export class RinconBar {
         }
 
         this._setCoverPlaceholder();
-        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'rincon', 'art']);
+        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'sidedock', 'art']);
         try {
             GLib.mkdir_with_parents(dir, 0o755);
         } catch {
@@ -1325,7 +1418,7 @@ export class RinconBar {
                     source.copy_finish(res);
                 } catch (e) {
                     if (!cancellable.is_cancelled())
-                        console.warn(`[rincon] No se pudo descargar la carátula: ${e.message}`);
+                        console.warn(`[sidedock] No se pudo descargar la carátula: ${e.message}`);
                     return;
                 }
                 this._artCache.set(url, destination);
@@ -1458,12 +1551,12 @@ export class RinconBar {
             const count = state.activeCount;
             this._dockerCountLabel.text = String(count);
             if (count > 0)
-                this._dockerCountLabel.add_style_class_name('rincon-docker-count-active');
+                this._dockerCountLabel.add_style_class_name('sidedock-docker-count-active');
             else
-                this._dockerCountLabel.remove_style_class_name('rincon-docker-count-active');
+                this._dockerCountLabel.remove_style_class_name('sidedock-docker-count-active');
             this._dockerDot.style_class = count > 0
-                ? 'rincon-docker-dot'
-                : 'rincon-docker-dot rincon-docker-dot-off';
+                ? 'sidedock-docker-dot'
+                : 'sidedock-docker-dot sidedock-docker-dot-off';
             const countText = count === 1
                 ? '1 contenedor activo'
                 : `${count} contenedores activos`;
@@ -1471,8 +1564,8 @@ export class RinconBar {
                 `${formatBytes(state.memoryBytes)} de RAM, ${formatBytes(state.diskBytes)} en disco`;
         } else {
             this._dockerCountLabel.text = '—';
-            this._dockerCountLabel.remove_style_class_name('rincon-docker-count-active');
-            this._dockerDot.style_class = 'rincon-docker-dot rincon-docker-dot-off';
+            this._dockerCountLabel.remove_style_class_name('sidedock-docker-count-active');
+            this._dockerDot.style_class = 'sidedock-docker-dot sidedock-docker-dot-off';
             this._dockerButton.accessible_name = 'Docker no disponible';
         }
         this._dockerPopup?.setState(state);
@@ -1489,7 +1582,7 @@ export class RinconBar {
         this._relevant.ports = Boolean(state.available && (state.devCount ?? 0) > 0);
         if (!state.available) {
             this._portsCountLabel.text = '--';
-            this._portsCountLabel.remove_style_class_name('rincon-ports-bar-count-active');
+            this._portsCountLabel.remove_style_class_name('sidedock-ports-bar-count-active');
             this._portsButton.accessible_name = 'Puertos en uso no disponible';
         } else {
             const count = state.count ?? 0;
@@ -1500,9 +1593,9 @@ export class RinconBar {
                     ? 'sin dev'
                     : devCount === 1 ? '1 dev' : `${devCount} dev`;
             if (devCount > 0)
-                this._portsCountLabel.add_style_class_name('rincon-ports-bar-count-active');
+                this._portsCountLabel.add_style_class_name('sidedock-ports-bar-count-active');
             else
-                this._portsCountLabel.remove_style_class_name('rincon-ports-bar-count-active');
+                this._portsCountLabel.remove_style_class_name('sidedock-ports-bar-count-active');
             const summary = state.ports.slice(0, 4)
                 .map(entry => entry.service
                     ? `${entry.port} ${entry.service}`
@@ -1534,11 +1627,11 @@ export class RinconBar {
             this._opencodeStatus = monthly.status ?? 'ok';
             const pct = Math.round(percent);
             this._opencodePercentLabel.text = `${pct}%`;
-            let percentClass = 'rincon-opencode-bar-percent';
+            let percentClass = 'sidedock-opencode-bar-percent';
             if (this._opencodeStatus === 'rate-limited' || percent >= 90)
-                percentClass += ' rincon-opencode-bar-percent-danger';
+                percentClass += ' sidedock-opencode-bar-percent-danger';
             else if (percent >= 80)
-                percentClass += ' rincon-opencode-bar-percent-warning';
+                percentClass += ' sidedock-opencode-bar-percent-warning';
             this._opencodePercentLabel.style_class = percentClass;
 
             const parts = [`OpenCode Go: consumo mensual ${pct}%`];
@@ -1554,13 +1647,47 @@ export class RinconBar {
             this._opencodePercent = 0;
             this._opencodeStatus = null;
             this._opencodePercentLabel.text = '--%';
-            this._opencodePercentLabel.style_class = 'rincon-opencode-bar-percent';
+            this._opencodePercentLabel.style_class = 'sidedock-opencode-bar-percent';
             this._opencodeButton.accessible_name =
                 'OpenCode Go no disponible. Clic para ver detalle';
         }
         this._opencodePopup?.setState(state);
         this._updateVisibility();
         this._refreshTokenTooltip('opencode');
+    }
+
+    _updatePomodoroState(state) {
+        if (this._destroyed || this._actorDisposed || !this._pomodoroButton ||
+            !this._pomodoroTimeLabel)
+            return;
+
+        this._pomodoroState = state;
+        const phase = state?.phase ?? 'idle';
+        const running = Boolean(state?.running);
+        const time = formatTimer(state?.remainingSeconds ?? 0);
+        this._pomodoroTimeLabel.text = time;
+        let timeClass = 'sidedock-pomodoro-bar-time';
+        if (phase === 'short' || phase === 'long')
+            timeClass += ' sidedock-pomodoro-bar-time-break';
+        else if (phase !== 'idle' && !running)
+            timeClass += ' sidedock-pomodoro-bar-time-paused';
+        else if (running)
+            timeClass += ' sidedock-pomodoro-bar-time-running';
+        this._pomodoroTimeLabel.style_class = timeClass;
+
+        if (phase === 'idle') {
+            this._pomodoroButton.accessible_name =
+                `Pomodoro inactivo, ${time} para iniciar. Clic para abrir`;
+        } else {
+            const phaseName = phase === 'work'
+                ? 'Trabajo'
+                : phase === 'long' ? 'Descanso largo' : 'Descanso corto';
+            this._pomodoroButton.accessible_name =
+                `Pomodoro: ${phaseName}, ${running ? 'en curso' : 'en pausa'}, ${time} restantes`;
+        }
+        this._pomodoroPopup?.setState(state);
+        this._updateVisibility();
+        this._refreshTokenTooltip('pomodoro');
     }
 
     _updateWeatherState(state) {
@@ -1930,15 +2057,34 @@ export class RinconBar {
         this._opencodePercentLabel = null;
         this._opencodePercent = 0;
         this._opencodeStatus = null;
+
+        if (this._pomodoroPopup) {
+            this._pomodoroPopup.destroy();
+            this._pomodoroPopup = null;
+        }
+        if (this._pomodoroMonitor) {
+            this._pomodoroMonitor.destroy();
+            this._pomodoroMonitor = null;
+        }
+        this._pomodoroButton = null;
+        this._pomodoroTimeLabel = null;
+        this._pomodoroState = null;
+
         this._statusCluster = null;
         this._servicesStrip = null;
         this._rightSeparator = null;
         this._tokensSeparator = null;
         this._dotAfterOpenCode = null;
         this._dotAfterPorts = null;
+        this._dotAfterDocker = null;
 
         try {
             Main.wm.removeKeybinding('cycle-panels');
+        } catch {
+            // Keybinding may not have been registered.
+        }
+        try {
+            Main.wm.removeKeybinding('toggle-pomodoro');
         } catch {
             // Keybinding may not have been registered.
         }
