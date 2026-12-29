@@ -33,14 +33,16 @@ Requisitos:
 - Ubuntu 26.04 con GNOME Shell 50 en Wayland (o la versión de GNOME Shell que
   declare `metadata.json`).
 - GJS con módulos ES; la extensión en runtime no tiene dependencias de npm/pip.
-- `glib-compile-schemas` (`libglib2.0-bin`), `make`, `python3` y Node.js 22+
-  con npm para validar sintaxis, ejecutar ESLint y los tests unitarios.
-- Opcional en local: `shellcheck` para validar `install.sh` (se ejecuta en CI).
+- `glib-compile-schemas` (`libglib2.0-bin`), `zip`, `unzip`, `make`, `python3` y
+  Node.js 22+ con npm para validar sintaxis, empaquetar, ejecutar ESLint y los
+  tests unitarios.
+- Opcional en local: `shellcheck` para validar `install.sh` y `pack.sh` (se
+  ejecuta en CI).
 - Para la sesión de pruebas: `mutter-dev-bin` y
   `gnome-shell-extension-manager`.
 
 ```bash
-sudo apt install gnome-shell-extension-manager mutter-dev-bin libglib2.0-bin shellcheck
+sudo apt install gnome-shell-extension-manager mutter-dev-bin libglib2.0-bin zip unzip shellcheck
 gnome-shell --version
 ```
 
@@ -60,6 +62,7 @@ make test       # tests unitarios con node:test
 make coverage   # tests + cobertura de src/lib con umbrales
 make schema     # compila el esquema GSettings
 make install    # instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
+make pack       # genera dist/sidedock@felipe.shell-extension.zip
 make dev        # sesión de desarrollo aislada con la extensión habilitada
 make logs       # logs [sidedock] y errores JS de la sesión real
 ```
@@ -82,8 +85,10 @@ make logs       # logs [sidedock] y errores JS de la sesión real
 2. Compilación estricta en seco del esquema GSettings con
    `glib-compile-schemas --strict --dry-run`.
 3. Comprobación de sintaxis de todos los `.js` como módulos ES con Node.js.
-4. `bash -n install.sh`.
+4. `bash -n install.sh` y `bash -n pack.sh`.
 5. Instalación de prueba en un directorio temporal con `XDG_DATA_HOME`.
+6. Empaquetado de prueba en un directorio temporal y comprobación de que el zip
+   incluye el esquema compilado y no archivos de desarrollo.
 
 Además, en CI y en local:
 
@@ -144,14 +149,15 @@ en `push` a `main`, en pull requests hacia `main` y de forma manual
 (`workflow_dispatch`). Tiene dos jobs en paralelo:
 
 - **`validate`**: `npm ci`, `make check` (validaciones de esquema, JSON,
-  sintaxis JS, `install.sh` e instalación temporal), `npm run lint`,
-  `shellcheck install.sh` y comprobación de archivos/patrones de secretos.
+  sintaxis JS, scripts, instalación y empaquetado temporales), `npm run lint`,
+  `shellcheck install.sh pack.sh` y comprobación de archivos/patrones de
+  secretos.
 - **`test`**: `npm ci` y `npm run test:coverage`; publica el resumen de
   cobertura en el resumen del job y sube `coverage/lcov.info` y
   `coverage/lcov-report` como artifact.
 
-La CI debe estar en verde antes de integrar. No hay despliegue automático:
-instalar o publicar la extensión es un paso manual.
+La CI debe estar en verde antes de integrar. La CI no publica la extensión en
+extensions.gnome.org; eso sigue siendo un paso manual.
 
 ## 🚀 Releases
 
@@ -159,7 +165,8 @@ Las releases son automáticas con [semantic-release](https://semantic-release.gi
 **No se edita la versión a mano**: se deriva de los Conventional Commits.
 
 Al hacer `push` a `main`, `.github/workflows/release.yml` analiza los commits
-desde el último tag y crea el tag `vX.Y.Z` y la GitHub Release con las notas.
+desde el último tag, crea el tag `vX.Y.Z`, la GitHub Release con las notas y
+adjunta el paquete `sidedock@felipe.shell-extension.zip` como asset.
 
 | Commits incluidos | Versión |
 |---|---|
@@ -169,8 +176,9 @@ desde el último tag y crea el tag `vX.Y.Z` y la GitHub Release con las notas.
 | `docs`, `test`, `ci`, `chore` | No genera release |
 
 La versión de la aplicación se lee del último tag (`git describe --tags --abbrev=0`):
-`install.sh` la escribe como `version-name` en la copia instalada de
-`metadata.json`, sin modificar el archivo versionado en el repositorio. La base
+`install.sh` y `pack.sh` la escriben como `version-name` en la copia instalada o
+empaquetada de `metadata.json`, sin modificar el archivo versionado en el
+repositorio. La base
 inicial es `v1.0.0`, creada manualmente antes de activar semantic-release; a
 partir de ahí el proceso es automático.
 

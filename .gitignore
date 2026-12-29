@@ -1,5 +1,8 @@
 schemas/gschemas.compiled
 
+# Artefactos de empaquetado
+dist/
+
 # Entornos y secretos (repo público: nunca commitear)
 .env
 .env.*

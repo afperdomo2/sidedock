@@ -103,7 +103,7 @@ ocultarse cuando hay una ventana en pantalla completa.
 | `schemas/org.gnome.shell.extensions.sidedock.gschema.xml` | Esquema GSettings con todas las claves y rangos. |
 | `stylesheet.css` | Tokens visuales y estilos de la barra, tooltips y paneles. |
 | `icons/` | Iconos SVG propios y juego de iconos de clima. |
-| `install.sh` / `Makefile` | Instalación local, sesión de desarrollo aislada, logs, recarga y limpieza. |
+| `install.sh` / `pack.sh` / `Makefile` | Instalación local, empaquetado `.shell-extension.zip`, sesión de desarrollo aislada, logs, recarga y limpieza. |
 
 ## 📊 Flujos de datos por bloque
 

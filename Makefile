@@ -3,7 +3,7 @@ SCHEMA := org.gnome.shell.extensions.sidedock
 DEST ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/gnome-shell/extensions/$(UUID)
 DEVKIT_FLAGS ?= --wayland --mode=ubuntu
 
-.PHONY: help hooks lint test coverage install uninstall enable disable reload dev dev-stop logs schema check clean
+.PHONY: help hooks lint test coverage install pack uninstall enable disable reload dev dev-stop logs schema check clean
 
 help:
 	@echo "Sidedock — comandos disponibles:"
@@ -13,6 +13,7 @@ help:
 	@echo "  make coverage    Ejecuta tests con cobertura (c8) y umbrales"
 	@echo "  make hooks       Activa el hook local de Conventional Commits"
 	@echo "  make install     Compila el esquema e instala la extensión"
+	@echo "  make pack        Genera dist/$(UUID).shell-extension.zip para distribuir"
 	@echo "  make dev         Instala y abre una sesión de desarrollo aislada (--devkit --wayland)"
 	@echo "  make dev-stop    Cierra la sesión de desarrollo abierta"
 	@echo "  make logs        Sigue los logs de Sidedock en la sesión real de GNOME Shell"
@@ -43,17 +44,33 @@ check:
 	@glib-compile-schemas --strict --dry-run schemas
 	@echo "Validando sintaxis de módulos JS…"
 	@set -e; find . -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -not -path './coverage/*' -exec sh -c 'for file do node --check --input-type=module < "$$file" || exit 1; done' _ {} +
-	@echo "Validando sintaxis de install.sh…"
+	@echo "Validando sintaxis de install.sh y pack.sh…"
 	@bash -n install.sh
+	@bash -n pack.sh
 	@echo "Probando instalación en directorio temporal…"
 	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 		XDG_DATA_HOME="$$tmp" ./install.sh >/dev/null; \
 		test -f "$$tmp/gnome-shell/extensions/$(UUID)/extension.js"; \
 		test -f "$$tmp/gnome-shell/extensions/$(UUID)/schemas/gschemas.compiled"
+	@echo "Probando empaquetado en directorio temporal…"
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+		./pack.sh "$$tmp" >/dev/null; \
+		zipfile="$$tmp/$(UUID).shell-extension.zip"; \
+		test -f "$$zipfile"; \
+		unzip -Z1 "$$zipfile" | grep -qx 'metadata.json'; \
+		unzip -Z1 "$$zipfile" | grep -qx 'schemas/gschemas.compiled'; \
+		unzip -Z1 "$$zipfile" | grep -qx 'src/bar.js'; \
+		unzip -Z1 "$$zipfile" | grep -qx 'icons/sidedock.svg'; \
+		if unzip -Z1 "$$zipfile" | grep -qE '^(tests|docs|node_modules|coverage)/|^package(-lock)?\.json$$'; then \
+			echo "El paquete contiene archivos de desarrollo" >&2; exit 1; \
+		fi
 	@echo "Checks OK"
 
 install:
 	@./install.sh
+
+pack:
+	@./pack.sh
 
 dev-stop:
 	@-pkill -TERM -f '^gnome-shell --devkit' 2>/dev/null || true
@@ -96,4 +113,5 @@ schema:
 
 clean:
 	@rm -f schemas/gschemas.compiled
+	@rm -rf dist
 	@echo "Artefactos de compilación eliminados"

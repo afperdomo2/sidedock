@@ -58,6 +58,13 @@ make install
 Esto recompila el esquema GSettings y copia `src/`, iconos y archivos raíz en
 `~/.local/share/gnome-shell/extensions/sidedock@felipe/`.
 
+También puedes reinstalar desde el zip de la última release de GitHub:
+
+```bash
+gnome-extensions install --force sidedock@felipe.shell-extension.zip
+# Cierra sesión y vuelve a entrar en Wayland
+```
+
 ### 2. Restablecer la posición de la barra
 
 Sustituye `SCHEMADIR` por

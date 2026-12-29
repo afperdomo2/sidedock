@@ -263,16 +263,52 @@ gnome-shell --version
 
 ## 🚀 Instalación
 
+Sidedock es una extensión de **GNOME Shell 50** (Ubuntu 26.04). Se instala por
+usuario en `~/.local/share/gnome-shell/extensions/sidedock@felipe/`; no
+requiere `sudo` ni herramientas de desarrollo.
+
+### Desde GitHub Releases (sin clonar el repositorio)
+
+Descarga `sidedock@felipe.shell-extension.zip` de la
+[última release](https://github.com/afperdomo2/sidedock/releases/latest) y
+instálalo de una de estas dos formas:
+
+- Con **Extension Manager**: *Instalar desde archivo* y elige el zip.
+- O por terminal:
+
+```bash
+gnome-extensions install --force sidedock@felipe.shell-extension.zip
+```
+
+Tras la primera instalación, GNOME Shell solo descubre la extensión nueva al
+iniciar: cierra sesión y vuelve a entrar en Wayland. Después actívala desde la
+app **Extensiones** o con:
+
+```bash
+gnome-extensions enable sidedock@felipe
+```
+
+Para actualizar, descarga el zip de la nueva release y repite la instalación (no
+hay actualización automática). Para desinstalar, usa **Extension Manager** o
+elimina la carpeta `~/.local/share/gnome-shell/extensions/sidedock@felipe/`.
+
+### Desde el repositorio (desarrollo y pruebas locales)
+
 ```bash
 make install
 ```
 
 Equivale a `./install.sh`: compila el esquema GSettings y copia la extensión en
-`~/.local/share/gnome-shell/extensions/sidedock@felipe/`.
+`~/.local/share/gnome-shell/extensions/sidedock@felipe/`. Después cierra sesión
+y vuelve a entrar en Wayland, y actívala con `make enable` (o desde la app
+**Extensiones**). En desarrollo puedes probarla antes en una sesión aislada con
+`make dev`. Para quitarla: `make uninstall`.
 
-Tras la primera instalación, GNOME Shell solo descubre la extensión nueva al
-iniciar. Para verla en el escritorio real, cierra sesión y vuelve a entrar en
-Wayland; en la sesión de desarrollo (`make dev`) aparece directamente.
+Para generar el mismo zip que se adjunta a las releases:
+
+```bash
+make pack    # crea dist/sidedock@felipe.shell-extension.zip
+```
 
 ## 🛠️ Comandos con Make
 
@@ -285,6 +321,7 @@ make lint       # ESLint sobre todo el código JavaScript
 make test       # tests unitarios con node:test
 make coverage   # tests con cobertura de src/lib y umbrales
 make install    # compila el esquema e instala la extensión
+make pack       # genera dist/sidedock@felipe.shell-extension.zip
 make dev        # instala y abre la sesión de desarrollo aislada con la extensión habilitada
 make dev-stop   # cierra la sesión de desarrollo abierta
 make logs       # sigue los logs de Sidedock en la sesión real de GNOME Shell
@@ -493,13 +530,13 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
 | `stylesheet.css` | Estilos de la barra y de los paneles de Puertos, Docker, clima y consumos. |
-| `install.sh` / `Makefile` | Instalación local para pruebas y comandos de desarrollo. |
+| `install.sh` / `pack.sh` / `Makefile` | Instalación local, empaquetado `.shell-extension.zip` y comandos de desarrollo. |
 | `ARCHITECTURE.md` | Arquitectura técnica, flujos de datos y guía para añadir bloques. |
 | `CONTRIBUTING.md` | Cómo contribuir, pruebas locales y proceso de revisión. |
 | `RUNBOOK.md` | Diagnóstico, recuperación y rollback ante fallos. |
 | `docs/` | Diagrama de arquitectura (HTML/PNG), capturas de la barra y los paneles (`docs/screenshots/`) y contexto para agentes de IA. |
 | `.github/workflows/ci.yml` | CI de GitHub Actions para la rama `main`: validación, ESLint, ShellCheck, tests y cobertura. |
-| `.github/workflows/release.yml` / `.releaserc.json` | Release automática con semantic-release al hacer `push` a `main`. |
+| `.github/workflows/release.yml` / `.releaserc.json` | Release automática con semantic-release y zip adjunto al release al hacer `push` a `main`. |
 
 ## 📚 Documentación
 
@@ -549,8 +586,9 @@ El proyecto usa **Semantic Versioning** (`vX.Y.Z`) y releases automáticas con
 | `docs`, `test`, `ci`, `chore` | No genera release |
 
 Los mensajes deben seguir Conventional Commits; activa el hook local con
-`make hooks`. El workflow `.github/workflows/release.yml` crea el tag y la
-GitHub Release con las notas. La versión instalada se deriva del último tag.
+`make hooks`. El workflow `.github/workflows/release.yml` crea el tag, la
+GitHub Release con las notas y adjunta `sidedock@felipe.shell-extension.zip`
+como asset. La versión instalada y la del paquete se derivan del último tag.
 
 ## 🤝 Contribuir
 

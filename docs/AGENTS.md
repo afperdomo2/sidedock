@@ -16,7 +16,7 @@ correspondiente a tu tarea.
 | [`architecture/README.md`](architecture/README.md) | Diagrama de arquitectura (HTML y PNG claro/oscuro) y créditos de iconos. |
 | [`screenshots/`](screenshots) | Capturas de la barra flotante y sus paneles para el README, con datos de ejemplo. |
 | [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI de GitHub Actions para la rama `main`. |
-| [`../.github/workflows/release.yml`](../.github/workflows/release.yml) | Release automática con semantic-release en `push` a `main`. |
+| [`../.github/workflows/release.yml`](../.github/workflows/release.yml) | Release automática con semantic-release y zip adjunto al release en `push` a `main`. |
 | [`../.releaserc.json`](../.releaserc.json) | Configuración de semantic-release (tags `vX.Y.Z` y notas). |
 
 ## 🗺️ Mapa rápido del código
@@ -36,7 +36,8 @@ correspondiente a tu tarea.
 - `tests/*.test.js`: tests unitarios con `node:test` sobre `src/lib/`.
 - `schemas/org.gnome.shell.extensions.sidedock.gschema.xml`: claves GSettings.
 - `stylesheet.css` e `icons/`: estilos e iconos SVG propios.
-- `Makefile` / `install.sh`: instalación local y sesión de desarrollo aislada.
+- `Makefile` / `install.sh` / `pack.sh`: instalación local, empaquetado
+  `.shell-extension.zip` y sesión de desarrollo aislada.
 - `package.json` / `eslint.config.js`: tooling de desarrollo (ESLint, c8); no se
   copia a la extensión instalada.
 
@@ -45,12 +46,13 @@ correspondiente a tu tarea.
 ```bash
 npm ci          # instala dependencias de desarrollo (ESLint y c8)
 make hooks      # activa el hook local de Conventional Commits
-make check      # valida sintaxis JS, metadata.json, esquema GSettings e install.sh
+make check      # valida sintaxis JS, metadata.json, esquema GSettings, scripts, instalación y empaquetado
 make lint       # ESLint sobre todo el JS
 make test       # tests unitarios con node:test
 make coverage   # tests + cobertura de src/lib con umbrales
 make schema     # compila solo el esquema GSettings
 make install    # compila e instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
+make pack       # genera dist/sidedock@felipe.shell-extension.zip
 make dev        # instala y abre GNOME Shell de desarrollo aislado con la extensión
 make dev-stop   # cierra la sesión de desarrollo
 make logs       # sigue logs [sidedock] y errores JS de la sesión real
@@ -103,8 +105,8 @@ make reload     # recarga estilos/estado (NO recarga cambios de JS)
 
 El workflow de CI (`.github/workflows/ci.yml`) se ejecuta para la rama `main`
 (push, pull request y ejecución manual). El job `validate` ejecuta
-`make check`, `npm run lint`, `shellcheck install.sh`, `npm ci` y la ausencia
-de archivos/patrones de secretos. El job `test` ejecuta
+`make check`, `npm run lint`, `shellcheck install.sh pack.sh`, `npm ci` y la
+ausencia de archivos/patrones de secretos. El job `test` ejecuta
 `npm run test:coverage` (c8 sobre `src/lib/**` con umbrales ≥90 % líneas/
 funciones/sentencias y ≥85 % ramas), publica el resumen en el job y sube el
 reporte lcov como artifact. La interfaz GNOME Shell se sigue verificando

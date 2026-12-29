@@ -26,7 +26,33 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Instalar herramientas de empaquetado
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-bin zip
+
+      - name: Registrar tag previo
+        id: previous
+        shell: bash
+        run: echo "tag=$(git describe --tags --abbrev=0 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
+
       - name: semantic-release
         run: npx --yes semantic-release@25.0.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Adjuntar zip de la extensión al release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREVIOUS_TAG: ${{ steps.previous.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          tag="$(git describe --tags --abbrev=0)"
+          if [[ "$tag" == "$PREVIOUS_TAG" ]]; then
+            echo "semantic-release no creó una versión nueva; no se adjunta zip."
+            exit 0
+          fi
+          make pack
+          gh release upload "$tag" "dist/sidedock@felipe.shell-extension.zip" --clobber
