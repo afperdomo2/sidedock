@@ -26,6 +26,44 @@ function parseMeter(raw) {
     };
 }
 
+function historyPath() {
+    return GLib.build_filenamev([
+        GLib.get_user_cache_dir(), 'rincon', 'opencode-usage-history.json',
+    ]);
+}
+
+function readHistory() {
+    try {
+        const [ok, bytes] = GLib.file_get_contents(historyPath());
+        if (!ok)
+            return [];
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        if (!Array.isArray(parsed))
+            return [];
+        return parsed
+            .filter(item => item && typeof item.at === 'number' &&
+                typeof item.percent === 'number' && Number.isFinite(item.percent))
+            .slice(-96)
+            .map(item => ({
+                at: item.at,
+                percent: Math.min(100, Math.max(0, item.percent)),
+            }));
+    } catch {
+        return [];
+    }
+}
+
+function writeHistory(history) {
+    try {
+        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'rincon']);
+        GLib.mkdir_with_parents(dir, 0o755);
+        GLib.file_set_contents(historyPath(), new TextEncoder().encode(
+            JSON.stringify(history)));
+    } catch {
+        // History is best effort; failures must not affect usage updates.
+    }
+}
+
 function findOpencodeCli() {
     const inPath = GLib.find_program_in_path('opencode');
     if (inPath)
@@ -50,24 +88,36 @@ function findOpencodeCli() {
  * stored in GSettings, written to disk or logged.
  */
 export class OpenCodeGoMonitor {
-    constructor(onUpdate) {
+    constructor(onUpdate, intervalSeconds = REFRESH_INTERVAL_SECONDS) {
         this._onUpdate = onUpdate;
         this._destroyed = false;
         this._refreshing = false;
         this._refreshPending = false;
+        this._interval = Math.max(30, Number(intervalSeconds) || REFRESH_INTERVAL_SECONDS);
         this._cancellable = new Gio.Cancellable();
         this._session = new Soup.Session();
         this._session.set_timeout(HTTP_TIMEOUT_SECONDS);
         this._apiKey = null;
+        this._history = readHistory();
         this._state = {
             available: false,
             error: null,
             meters: emptyMeters(),
             updatedAt: 0,
+            history: [...this._history],
         };
 
+        this._startTimer();
+        this.refresh();
+    }
+
+    _startTimer() {
+        if (this._timerId) {
+            GLib.source_remove(this._timerId);
+            this._timerId = 0;
+        }
         this._timerId = GLib.timeout_add_seconds(
-            GLib.PRIORITY_DEFAULT, REFRESH_INTERVAL_SECONDS,
+            GLib.PRIORITY_DEFAULT, this._interval,
             () => {
                 if (this._destroyed) {
                     this._timerId = 0;
@@ -76,7 +126,15 @@ export class OpenCodeGoMonitor {
                 this.refresh();
                 return GLib.SOURCE_CONTINUE;
             });
-        this.refresh();
+    }
+
+    setInterval(seconds) {
+        const value = Math.max(30, Number(seconds) || REFRESH_INTERVAL_SECONDS);
+        if (value === this._interval)
+            return;
+        this._interval = value;
+        if (!this._destroyed)
+            this._startTimer();
     }
 
     get state() {
@@ -252,11 +310,24 @@ export class OpenCodeGoMonitor {
                 const meters = await this._fetchUsage(key);
                 if (this._destroyed)
                     return;
+                const now = Date.now();
+                const monthlyPercent = meters.monthly ? meters.monthly.percent : null;
+                if (monthlyPercent !== null) {
+                    const last = this._history[this._history.length - 1];
+                    if (!last || now - last.at >= 60000 ||
+                        last.percent !== monthlyPercent) {
+                        this._history.push({at: now, percent: monthlyPercent});
+                        if (this._history.length > 96)
+                            this._history.splice(0, this._history.length - 96);
+                        writeHistory(this._history);
+                    }
+                }
                 this._state = {
                     available: true,
                     error: null,
                     meters,
-                    updatedAt: Date.now(),
+                    updatedAt: now,
+                    history: [...this._history],
                 };
             } catch (err) {
                 if (this._destroyed)

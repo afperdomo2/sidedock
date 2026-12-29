@@ -7,6 +7,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {copyText} from './clipboard.js';
 import {formatBytes} from './docker.js';
 
 const ROW_HEIGHT = 56;
@@ -54,6 +55,9 @@ export class DockerPopup {
         this._lastSignature = null;
         this._structureSignature = null;
         this._pendingScrollReset = false;
+        this._loading = false;
+        this._logView = null;
+        this._logRenderSignature = null;
         this._scroll = null;
         this._state = null;
         this._containers = [];
@@ -82,11 +86,15 @@ export class DockerPopup {
                 this._lastSignature = null;
                 this._structureSignature = null;
                 this._pendingScrollReset = true;
+                this._loading = false;
+                this._logView = null;
                 this._render(this._monitor.state);
-                this._onOpen?.();
+                this._refresh();
             } else {
                 this._lastSignature = null;
                 this._structureSignature = null;
+                this._loading = false;
+                this._logView = null;
                 this._scroll = null;
                 this._valueUpdates = [];
             }
@@ -106,7 +114,27 @@ export class DockerPopup {
     setState(state) {
         if (this._destroyed || !this._menu.isOpen)
             return;
+        this._loading = false;
         this._render(state);
+    }
+
+    async _refresh() {
+        if (this._destroyed)
+            return;
+        this._loading = true;
+        this._lastSignature = null;
+        this._render(this._monitor.state);
+        try {
+            await this._monitor?.refresh();
+        } catch {
+            // The monitor reports unavailable states through its state.
+        }
+        if (this._destroyed)
+            return;
+        this._loading = false;
+        this._lastSignature = null;
+        if (this._menu?.isOpen)
+            this._render(this._monitor.state);
     }
 
     _clear() {
@@ -117,8 +145,9 @@ export class DockerPopup {
 
     _summaryText() {
         const state = this._state;
-        return `${state.activeCount} activos de ${state.totalCount} · ` +
+        const base = `${state.activeCount} activos de ${state.totalCount} · ` +
             `${formatBytes(state.memoryBytes)} RAM · ${formatBytes(state.diskBytes)} en disco`;
+        return this._loading ? `${base} · Actualizando…` : base;
     }
 
     _statusText(container) {
@@ -137,6 +166,7 @@ export class DockerPopup {
                 container.id,
                 container.running,
                 container.composeProject,
+                container.composeWorkingDir,
                 container.image,
                 container.statusTone,
             ]),
@@ -161,6 +191,7 @@ export class DockerPopup {
         const disk = state.disk ?? {};
         return JSON.stringify({
             available: Boolean(state.available),
+            loading: this._loading,
             showAll: this._showAll,
             grouped: this._grouped,
             activeCount: state.activeCount ?? 0,
@@ -177,6 +208,7 @@ export class DockerPopup {
                 container.running,
                 container.memoryBytes,
                 container.composeProject,
+                container.composeWorkingDir,
             ]),
         });
     }
@@ -184,6 +216,10 @@ export class DockerPopup {
     _render(state) {
         if (this._destroyed)
             return;
+        if (this._logView) {
+            this._renderLogView();
+            return;
+        }
 
         const allContainers = state.containers ?? [];
         const containers = this._showAll
@@ -297,7 +333,7 @@ export class DockerPopup {
             const loose = groups.get('') ?? [];
 
             const addGroup = (title, items) => {
-                rowsBox.add_child(this._makeGroupHeader(title, items.length));
+                rowsBox.add_child(this._makeGroupHeader(title, items));
                 groupCount++;
                 for (const container of items) {
                     rowsBox.add_child(this._makeRow(container));
@@ -441,7 +477,7 @@ export class DockerPopup {
             accessible_name: 'Actualizar contenedores',
             child: this._makeIcon('view-refresh-symbolic', 14, 'rincon-docker-refresh-icon'),
         });
-        refresh.connect('clicked', () => this._monitor?.refresh());
+        refresh.connect('clicked', () => this._refresh());
         controls.add_child(refresh);
         return controls;
     }
@@ -476,7 +512,7 @@ export class DockerPopup {
         this._render(this._monitor.state);
     }
 
-    _makeGroupHeader(title, count) {
+    _makeGroupHeader(title, items) {
         const header = new St.BoxLayout({
             style_class: 'rincon-docker-group',
             y_align: Clutter.ActorAlign.CENTER,
@@ -489,10 +525,35 @@ export class DockerPopup {
         ellipsize(name);
         header.add_child(name);
         header.add_child(new St.Label({
-            text: String(count),
+            text: String(items.length),
             style_class: 'rincon-docker-group-count',
             y_align: Clutter.ActorAlign.CENTER,
         }));
+        const workingDir = items.find(item => item.composeWorkingDir)?.composeWorkingDir;
+        if (workingDir) {
+            header.add_child(this._makeIconAction(
+                'edit-copy-symbolic', 'Copiar ruta del proyecto',
+                () => copyText(workingDir), 'rincon-docker-group-action'));
+        }
+        const ids = items.map(item => item.id);
+        const anyRunning = items.some(item => item.running);
+        const anyStopped = items.some(item => !item.running);
+        if (anyStopped) {
+            header.add_child(this._makeIconAction(
+                'media-playback-start-symbolic', `Iniciar ${title}`,
+                () => this._monitor?.startContainers?.(ids),
+                'rincon-docker-group-action'));
+        }
+        if (anyRunning) {
+            header.add_child(this._makeIconAction(
+                'media-playback-stop-symbolic', `Detener ${title}`,
+                () => this._monitor?.stopContainers?.(ids),
+                'rincon-docker-group-action rincon-docker-group-danger'));
+            header.add_child(this._makeIconAction(
+                'view-refresh-symbolic', `Reiniciar ${title}`,
+                () => this._monitor?.restartContainers?.(ids),
+                'rincon-docker-group-action'));
+        }
         return header;
     }
 
@@ -551,6 +612,12 @@ export class DockerPopup {
             style_class: 'rincon-docker-actions',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        actions.add_child(this._makeIconAction(
+            'view-list-symbolic', `Ver logs de ${container.name || container.id}`,
+            () => this._openLogs(container)));
+        actions.add_child(this._makeIconAction(
+            'edit-copy-symbolic', `Copiar ID de ${container.name || container.id}`,
+            () => copyText(container.id)));
 
         if (container.running) {
             actions.add_child(this._makeActionButton('Detener', 'rincon-docker-danger',
@@ -567,6 +634,111 @@ export class DockerPopup {
 
         row.add_child(actions);
         return row;
+    }
+
+    _makeIconAction(iconName, accessibleName, callback, extraClass = null) {
+        const button = new St.Button({
+            style_class: extraClass
+                ? `rincon-docker-action rincon-docker-icon-action ${extraClass}`
+                : 'rincon-docker-action rincon-docker-icon-action',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: accessibleName,
+            child: this._makeIcon(iconName, 12, 'rincon-action-icon'),
+        });
+        button.connect('clicked', () => callback());
+        return button;
+    }
+
+    async _openLogs(container) {
+        if (this._destroyed)
+            return;
+        this._logView = {
+            id: container.id,
+            name: container.name || container.id.slice(0, 12),
+            text: '',
+            error: null,
+            loading: true,
+        };
+        this._logRenderSignature = null;
+        this._render(this._monitor.state);
+        try {
+            const text = await this._monitor.getLogs(container.id, 80);
+            if (this._destroyed || this._logView?.id !== container.id)
+                return;
+            this._logView.text = text || '';
+        } catch (e) {
+            if (this._destroyed || this._logView?.id !== container.id)
+                return;
+            this._logView.error = e.message || 'No se pudieron leer los logs';
+        } finally {
+            if (!this._destroyed && this._logView?.id === container.id) {
+                this._logView.loading = false;
+                this._logRenderSignature = null;
+                if (this._menu?.isOpen)
+                    this._render(this._monitor.state);
+            }
+        }
+    }
+
+    _renderLogView() {
+        const view = this._logView;
+        const signature = JSON.stringify([
+            view.id, view.text, view.error, view.loading,
+        ]);
+        if (signature === this._logRenderSignature)
+            return;
+        this._logRenderSignature = signature;
+        this._clear();
+
+        const header = new St.BoxLayout({
+            style_class: 'rincon-docker-header',
+        });
+        const titleRow = new St.BoxLayout({
+            style_class: 'rincon-docker-title-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const back = this._makeIconAction(
+            'go-previous-symbolic', 'Volver a contenedores',
+            () => {
+                this._logView = null;
+                this._lastSignature = null;
+                this._pendingScrollReset = true;
+                this._render(this._monitor.state);
+            });
+        back.add_style_class_name('rincon-docker-log-back');
+        titleRow.add_child(back);
+        titleRow.add_child(new St.Label({
+            text: `Logs · ${view.name}`,
+            style_class: 'rincon-docker-title',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        header.add_child(titleRow);
+        this._content.add_child(header);
+
+        let text = view.text;
+        if (view.loading)
+            text = 'Cargando logs…';
+        else if (view.error)
+            text = `No se pudieron leer los logs: ${view.error}`;
+        else if (!text)
+            text = 'Sin salida en los últimos 80 registros.';
+        const logLabel = new St.Label({
+            text,
+            style_class: 'rincon-docker-logs',
+        });
+        logLabel.clutter_text.line_wrap = true;
+        const scroll = new St.ScrollView({
+            style_class: 'rincon-docker-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            height: MAX_LIST_HEIGHT,
+            child: logLabel,
+        });
+        this._scroll = scroll;
+        this._content.add_child(scroll);
     }
 
     _makeActionButton(text, extraClass, callback, iconName = null) {

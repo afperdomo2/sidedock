@@ -8,6 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {copyText} from './clipboard.js';
 import {createSearchEntry} from './searchEntry.js';
 
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search' +
@@ -32,6 +33,18 @@ function localIcon(iconFile, size, styleClass) {
     });
 }
 
+function formatUpdated(timestamp) {
+    if (!timestamp)
+        return '';
+    const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+    if (minutes < 1)
+        return 'Actualizado ahora';
+    if (minutes < 60)
+        return `Actualizado hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    return `Actualizado hace ${hours} h`;
+}
+
 /**
  * Popup for the weather block: shows current conditions and lets the user
  * search a municipality with Open-Meteo's geocoding API and store the selected
@@ -43,6 +56,7 @@ export class WeatherPopup {
         this._settings = settings;
         this._monitor = monitor;
         this._destroyed = false;
+        this._loading = false;
         this._debounceId = 0;
         this._searchToken = 0;
         this._cancellable = null;
@@ -102,8 +116,57 @@ export class WeatherPopup {
         });
         ellipsize(this._currentPlace);
         headerText.add_child(this._currentPlace);
+        this._updatedLabel = new St.Label({
+            text: '',
+            style_class: 'rincon-weather-updated',
+        });
+        headerText.add_child(this._updatedLabel);
         header.add_child(headerText);
+
+        const actions = new St.BoxLayout({
+            style_class: 'rincon-weather-actions',
+            y_align: Clutter.ActorAlign.START,
+        });
+        const copyButton = new St.Button({
+            style_class: 'rincon-weather-action',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Copiar clima actual',
+            child: new St.Icon({
+                icon_name: 'edit-copy-symbolic',
+                icon_size: 14,
+                style_class: 'rincon-weather-action-icon',
+            }),
+        });
+        copyButton.connect('clicked', () => this._copyCurrent());
+        actions.add_child(copyButton);
+        const refreshButton = new St.Button({
+            style_class: 'rincon-weather-action',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Actualizar clima',
+            child: new St.Icon({
+                icon_name: 'view-refresh-symbolic',
+                icon_size: 14,
+                style_class: 'rincon-weather-action-icon',
+            }),
+        });
+        refreshButton.connect('clicked', () => this._requestRefresh());
+        actions.add_child(refreshButton);
+        header.add_child(actions);
         this._content.add_child(header);
+
+        this._statusLabel = new St.Label({
+            text: '',
+            style_class: 'rincon-weather-status',
+            visible: false,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+        });
+        this._statusLabel.clutter_text.line_wrap = true;
+        this._content.add_child(this._statusLabel);
 
         this._metrics = {};
         const metricsBox = new St.BoxLayout({
@@ -113,6 +176,12 @@ export class WeatherPopup {
         this._addMetric(metricsBox, 'humidity', 'Humedad');
         this._addMetric(metricsBox, 'wind', 'Viento');
         this._content.add_child(metricsBox);
+        this._forecastLabel = new St.Label({
+            text: '',
+            style_class: 'rincon-weather-forecast',
+            visible: false,
+        });
+        this._content.add_child(this._forecastLabel);
 
         this._content.add_child(new St.Label({
             text: 'Ubicación',
@@ -182,14 +251,17 @@ export class WeatherPopup {
             if (this._destroyed)
                 return;
             if (open) {
+                this._loading = true;
                 this._updateCurrent(this._monitor?.state);
                 this._resetSearch();
+                this._monitor?.refresh();
                 GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                     if (!this._destroyed && this._menu?.isOpen)
                         this._entry?.grab_key_focus();
                     return GLib.SOURCE_REMOVE;
                 });
             } else {
+                this._loading = false;
                 this._cancelSearch();
             }
         });
@@ -214,6 +286,10 @@ export class WeatherPopup {
         this._metrics[key] = value;
     }
 
+    get isOpen() {
+        return this._menu?.isOpen ?? false;
+    }
+
     toggle() {
         if (this._destroyed)
             return;
@@ -223,7 +299,37 @@ export class WeatherPopup {
     setState(state) {
         if (this._destroyed || !this._menu?.isOpen)
             return;
+        this._loading = false;
         this._updateCurrent(state);
+    }
+
+    _requestRefresh() {
+        if (this._destroyed)
+            return;
+        this._loading = true;
+        this._updateCurrent(this._monitor?.state);
+        this._monitor?.refresh();
+    }
+
+    _currentCopyText() {
+        const state = this._monitor?.state;
+        if (!state?.available)
+            return '';
+        const unit = state.unit === 'fahrenheit' ? 'F' : 'C';
+        const parts = [
+            `${Math.round(state.temperature)}°${unit} ${state.description}`,
+        ];
+        if (state.isCustom !== undefined)
+            parts.push(state.city);
+        if (typeof state.tempMax === 'number' && typeof state.tempMin === 'number')
+            parts.push(`Máx ${Math.round(state.tempMax)}° · Mín ${Math.round(state.tempMin)}°`);
+        if (typeof state.precipProb === 'number')
+            parts.push(`Lluvia ${Math.round(state.precipProb)} %`);
+        return parts.join(' · ');
+    }
+
+    _copyCurrent() {
+        copyText(this._currentCopyText());
     }
 
     _setCurrentIcon(iconFile) {
@@ -252,9 +358,19 @@ export class WeatherPopup {
             this._metrics.humidity.text = typeof state.humidity === 'number'
                 ? `${Math.round(state.humidity)} %`
                 : '--';
+            const windUnit = state.unit === 'fahrenheit' ? 'mph' : 'km/h';
             this._metrics.wind.text = typeof state.windSpeed === 'number'
-                ? `${Math.round(state.windSpeed)} km/h`
+                ? `${Math.round(state.windSpeed)} ${windUnit}`
                 : '--';
+            const forecast = [];
+            if (typeof state.tempMax === 'number' && typeof state.tempMin === 'number') {
+                forecast.push(`Máx ${Math.round(state.tempMax)}°`);
+                forecast.push(`Mín ${Math.round(state.tempMin)}°`);
+            }
+            if (typeof state.precipProb === 'number')
+                forecast.push(`Lluvia ${Math.round(state.precipProb)} %`);
+            this._forecastLabel.text = forecast.join(' · ');
+            this._forecastLabel.visible = forecast.length > 0;
         } else {
             this._currentTemp.text = '--°';
             this._currentDesc.text = 'Clima --';
@@ -263,6 +379,25 @@ export class WeatherPopup {
             this._metrics.apparent.text = '--';
             this._metrics.humidity.text = '--';
             this._metrics.wind.text = '--';
+            this._forecastLabel.text = '';
+            this._forecastLabel.visible = false;
+        }
+
+        if (this._loading)
+            this._updatedLabel.text = 'Actualizando…';
+        else if (state?.updatedAt)
+            this._updatedLabel.text = formatUpdated(state.updatedAt);
+        else
+            this._updatedLabel.text = '';
+
+        if (state?.error) {
+            this._statusLabel.text = available
+                ? 'No se pudo actualizar. Mostrando últimos datos.'
+                : 'No se pudo consultar el clima.';
+            this._statusLabel.visible = true;
+        } else {
+            this._statusLabel.text = '';
+            this._statusLabel.visible = false;
         }
 
         const isCustom = Boolean(state?.isCustom);
@@ -511,6 +646,9 @@ export class WeatherPopup {
         this._currentTemp = null;
         this._currentDesc = null;
         this._currentPlace = null;
+        this._updatedLabel = null;
+        this._statusLabel = null;
+        this._forecastLabel = null;
         this._metrics = null;
         this._sourceActor = null;
         this._settings = null;

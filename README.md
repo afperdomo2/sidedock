@@ -212,7 +212,9 @@ Puertos y Docker separados por puntos, y debajo el clima en dos líneas
   indicador aparece un tooltip con el detalle exacto (usado, total, porcentaje y
   libre o núcleos); al hacer clic se abre el panel **Consumos del sistema** con
   tarjetas 2×2 (CPU, Disco, RAM y SWAP) que muestran porcentaje, barra grande y
-  valores usados/libres, sin reconstruirse en cada actualización.
+  valores usados/libres, sin reconstruirse en cada actualización. Debajo muestra
+  la carga media (`/proc/loadavg`) y los 3 procesos con más CPU y más RAM (con
+  botón para matar procesos propios, nunca los del sistema).
 - **Puertos**: muestra un icono de conector de 12 px junto a `Puertos` y el
   número de puertos de desarrollo en escucha (`ninguno`, `2 dev`); el total de
   puertos TCP queda en el panel. Al hacer clic se abre un panel con resumen,
@@ -224,9 +226,11 @@ Puertos y Docker separados por puntos, y debajo el clima en dos líneas
   `Matando…` y tras una breve espera el botón cambia a **Forzar** para
   `SIGKILL`) o **Detener** el contenedor que publica el puerto. Los procesos de
   otros usuarios o del sistema aparecen como `requiere root` o `protegido`, y
-  los procesos críticos de GNOME/GNOME Shell nunca se pueden matar. Lee `ss
-  -ltnpH` de forma asíncrona cada 5 segundos y refresca al abrir el panel,
-  conservando la posición del scroll si la lista no cambia.
+  los procesos críticos de GNOME/GNOME Shell nunca se pueden matar. Cada fila
+  tiene también un botón para copiar su URL/dirección. Lee `ss -ltnpH` de forma
+  asíncrona (intervalo configurable, 5 s por defecto), refresca al abrir el
+  panel, muestra `Actualizando…` mientras consulta y conserva la posición del
+  scroll si la lista no cambia.
 - **Docker**: muestra un icono de contenedor de 12 px, el texto `Docker`, un
   punto de estado y el número de contenedores encendidos (el logotipo completo
   queda en la cabecera del panel); la RAM y el espacio en disco siguen en el
@@ -236,21 +240,27 @@ Puertos y Docker separados por puntos, y debajo el clima en dos líneas
   cambiar a **Todos** y tiene un interruptor aparte para agrupar por proyecto
   de Compose. Cada contenedor muestra un icono de estado, nombre, imagen,
   estado y tiempo en español (los detenidos en rojo) y botones **Detener**,
-  **Iniciar** o **Reiniciar**. Habla con la API de Docker por el socket Unix
-  `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando `docker`; si
-  Docker no está disponible muestra `—` sin errores.
+  **Iniciar**, **Reiniciar**, **Ver logs** y **Copiar ID**. Cada grupo Compose
+  tiene acciones para iniciar, detener o reiniciar el proyecto y copiar su
+  ruta. Los logs se ven dentro del mismo panel con un botón para volver. Habla
+  con la API de Docker por el socket Unix `/var/run/docker.sock` de forma
+  asíncrona, sin lanzar el comando `docker`; si Docker no está disponible
+  muestra `—` sin errores.
 - **OpenCode Go**: muestra un icono de IA de 12 px, el texto `OpenCode` y el
   porcentaje mensual a la derecha, sin barra en la tira (`OpenCode Go` completo
   en el panel); el porcentaje pasa a ámbar entre 80 y 89 % y a rojo desde 90 % o
   con `rate-limited`. Al hacer clic se abre un panel con los tres límites que
   devuelve el servicio (`5 horas`,
   `Semanal` y `Mensual`), cada uno con su porcentaje, barra y hora de reinicio.
-  Consulta
-  `https://opencode.ai/inference/go/v1/usage` cada 5 minutos y al abrir el
-  panel. La credencial se lee solo en memoria de `OPENCODE_API_KEY` (o
-  `OPENCODE_GO_API_KEY`) y, si no existe, de `opencode auth export`; nunca se
-  guarda en GSettings, en el repositorio ni se escribe en los logs. Si falta la
-  credencial o falla la red, conserva el último dato y lo indica en el panel.
+  Consulta `https://opencode.ai/inference/go/v1/usage` (intervalo configurable,
+  5 min por defecto) y al abrir el panel. Muestra un pequeño historial mensual
+  con los últimos valores (solo porcentajes y fechas, en
+  `~/.cache/rincon/opencode-usage-history.json`) y avisa con una notificación al
+  cruzar 80 % y 90 %. La credencial se lee solo en memoria de
+  `OPENCODE_API_KEY` (o `OPENCODE_GO_API_KEY`) y, si no existe, de
+  `opencode auth export`; nunca se guarda en GSettings, en el repositorio ni se
+  escribe en los logs. Si falta la credencial o falla la red, conserva el último
+  dato y lo indica en el panel.
 - **Clima**: dos columnas, una con el icono a color y la temperatura y otra con
   dos filas: condición arriba y municipio y departamento abajo (los textos se
   recortan con `…` si son más largos).
@@ -261,7 +271,9 @@ Puertos y Docker separados por puntos, y debajo el clima en dos líneas
   condición, sensación térmica, humedad y viento) y un buscador de municipios
   (geocodificación de Open-Meteo) que guarda la selección (municipio y
   departamento) en GSettings y permite volver a la ubicación automática por IP
-  indicando cuál está activa. Si no hay red conserva la última lectura y, si
+  indicando cuál está activa. Muestra máxima/mínima y probabilidad de lluvia,
+  “Actualizado hace X”, botón de refrescar, botón para copiar el clima actual y
+  estado `Actualizando…`/error. Si no hay red conserva la última lectura y, si
   aún no tiene datos, muestra `--°` y `Clima --`.
 - Los paneles de Puertos, Docker, Consumos y OpenCode Go se actualizan en vivo
   sin saltar al inicio de la lista ni parpadear; el texto secundario usa un
@@ -274,6 +286,16 @@ Puertos y Docker separados por puntos, y debajo el clima en dos líneas
 - Se oculta automáticamente cuando hay una ventana en pantalla completa.
 - La posición se guarda en GSettings (`org.gnome.shell.extensions.rincon`) y se
   restaura al reiniciar la sesión.
+
+## Preferencias, perfiles y atajo
+
+La ventana de preferencias (`gnome-extensions prefs rincon@felipe` o desde
+Extensiones) permite activar/ocultar cada bloque, activar el auto-ocultado en
+reposo, elegir densidad (`Compacta`/`Cómoda`), perfil de tira (`Todo`,
+`Trabajo`, `Personal`, `Presentación`), unidad de clima (°C/°F) y los intervalos
+de refresco de Consumos, Puertos, Docker, OpenCode Go y Clima. `Super+Alt+R`
+cicla entre los paneles visibles. Todos los tokens de la tira muestran un
+tooltip detallado al pasar el cursor.
 
 Para inspeccionar o reiniciar la posición guardada:
 
@@ -329,6 +351,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
 | `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
 | `searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
+| `clipboard.js` | Utilidad para copiar textos al portapapeles. |
+| `prefs.js` | Ventana de preferencias (bloques, perfiles, densidad, unidades, intervalos). |
 | `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker, OpenCode Go y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |

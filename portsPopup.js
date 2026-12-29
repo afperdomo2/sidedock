@@ -7,6 +7,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {copyText} from './clipboard.js';
+
 const ROW_HEIGHT = 52;
 const MAX_LIST_HEIGHT = 302;
 const FORCE_DELAY_MS = 500;
@@ -37,6 +39,7 @@ export class PortPopup {
         this._lastSignature = null;
         this._pendingScrollReset = false;
         this._scroll = null;
+        this._loading = false;
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
         this._menu.box.add_style_class_name('rincon-ports-menu');
@@ -59,12 +62,14 @@ export class PortPopup {
             if (open) {
                 this._clearTerminating();
                 this._stoppingPorts.clear();
+                this._loading = false;
                 this._lastSignature = null;
                 this._pendingScrollReset = true;
                 this._render(this._monitor.state);
-                this._monitor?.refresh();
+                this._refresh();
             } else {
                 this._clearTerminating();
+                this._loading = false;
                 this._lastSignature = null;
                 this._scroll = null;
             }
@@ -84,7 +89,27 @@ export class PortPopup {
     setState(state) {
         if (this._destroyed || !this._menu.isOpen)
             return;
+        this._loading = false;
         this._render(state);
+    }
+
+    async _refresh() {
+        if (this._destroyed)
+            return;
+        this._loading = true;
+        this._lastSignature = null;
+        this._render(this._monitor.state);
+        try {
+            await this._monitor?.refresh();
+        } catch {
+            // The monitor reports unavailable states through its state.
+        }
+        if (this._destroyed)
+            return;
+        this._loading = false;
+        this._lastSignature = null;
+        if (this._menu?.isOpen)
+            this._render(this._monitor.state);
     }
 
     _clear() {
@@ -144,6 +169,7 @@ export class PortPopup {
     _signature(state, visible) {
         return JSON.stringify({
             available: Boolean(state.available),
+            loading: this._loading,
             count: state.count ?? 0,
             devCount: state.devCount ?? 0,
             showDevOnly: this._showDevOnly,
@@ -219,7 +245,7 @@ export class PortPopup {
             ? 'Ningún puerto TCP en escucha'
             : `${state.count} en escucha · ${state.devCount} de desarrollo`;
         header.add_child(new St.Label({
-            text: summary,
+            text: this._loading ? `${summary} · Actualizando…` : summary,
             style_class: 'rincon-ports-summary',
         }));
         this._content.add_child(header);
@@ -299,7 +325,7 @@ export class PortPopup {
             child: this._makeIcon(
                 'view-refresh-symbolic', 14, 'rincon-ports-refresh-icon'),
         });
-        refresh.connect('clicked', () => this._monitor?.refresh());
+        refresh.connect('clicked', () => this._refresh());
         controls.add_child(refresh);
         return controls;
     }
@@ -386,6 +412,9 @@ export class PortPopup {
             y_align: Clutter.ActorAlign.CENTER,
         });
 
+        actions.add_child(this._makeIconActionButton(
+            'edit-copy-symbolic', `Copiar ${entry.url}`,
+            () => copyText(entry.url)));
         if (entry.web) {
             actions.add_child(this._makeActionButton('Abrir', null,
                 () => this._openUrl(entry.url), 'web-browser-symbolic'));
@@ -433,6 +462,19 @@ export class PortPopup {
 
         row.add_child(actions);
         return row;
+    }
+
+    _makeIconActionButton(iconName, accessibleName, callback) {
+        const button = new St.Button({
+            style_class: 'rincon-ports-action rincon-ports-icon-action',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: accessibleName,
+            child: this._makeIcon(iconName, 12, 'rincon-action-icon'),
+        });
+        button.connect('clicked', () => callback());
+        return button;
     }
 
     _makeActionButton(text, extraClass, callback, iconName = null) {

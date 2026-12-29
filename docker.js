@@ -135,6 +135,57 @@ export function translateContainerStatus(status, state = '') {
     return {text: raw || normalizedState || 'Desconocido', tone: normalizedState || 'exited'};
 }
 
+function decodeDockerLogStream(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0)
+        return '';
+    let bodyStart = -1;
+    for (let i = 0; i + 3 < bytes.length; i++) {
+        if (bytes[i] === 13 && bytes[i + 1] === 10 &&
+            bytes[i + 2] === 13 && bytes[i + 3] === 10) {
+            bodyStart = i + 4;
+            break;
+        }
+    }
+    const body = bodyStart >= 0 ? bytes.subarray(bodyStart) : bytes;
+    const chunks = [];
+    let offset = 0;
+    let framed = true;
+    while (offset < body.length) {
+        if (offset + 8 > body.length) {
+            framed = false;
+            break;
+        }
+        const type = body[offset];
+        if ((type !== 0 && type !== 1 && type !== 2) ||
+            body[offset + 1] !== 0 || body[offset + 2] !== 0 ||
+            body[offset + 3] !== 0) {
+            framed = false;
+            break;
+        }
+        const size = ((body[offset + 4] << 24) |
+            (body[offset + 5] << 16) |
+            (body[offset + 6] << 8) |
+            body[offset + 7]) >>> 0;
+        if (offset + 8 + size > body.length) {
+            framed = false;
+            break;
+        }
+        chunks.push(body.subarray(offset + 8, offset + 8 + size));
+        offset += 8 + size;
+    }
+    let output = body;
+    if (framed && chunks.length) {
+        const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+        output = new Uint8Array(total);
+        let pos = 0;
+        for (const chunk of chunks) {
+            output.set(chunk, pos);
+            pos += chunk.length;
+        }
+    }
+    return new TextDecoder('utf-8').decode(output).replace(/\r/g, '').trimEnd();
+}
+
 function containerMemory(stats) {
     if (!stats?.memory_stats)
         return 0;
@@ -255,13 +306,13 @@ export class DockerClient {
                                         const text = new TextDecoder('utf-8').decode(buffer);
                                         const headerEnd = text.indexOf('\r\n\r\n');
                                         if (headerEnd === -1) {
-                                            resolve({status: 0, body: text});
+                                            resolve({status: 0, body: text, bytes: buffer});
                                             return;
                                         }
                                         const headerLines = text.slice(0, headerEnd).split('\r\n');
                                         const status = Number(headerLines[0]?.split(' ')[1] ?? 0);
                                         const responseBody = text.slice(headerEnd + 4);
-                                        resolve({status, body: responseBody});
+                                        resolve({status, body: responseBody, bytes: buffer});
                                     } catch (e) {
                                         reject(e);
                                     }
@@ -294,6 +345,14 @@ export class DockerClient {
         return this.json('POST', `/containers/${id}/restart?t=5`);
     }
 
+    async logs(id, tail = 80) {
+        const response = await this._request(
+            'GET', `/containers/${id}/logs?stdout=1&stderr=1&tail=${tail}`);
+        if (response.status < 200 || response.status >= 300)
+            throw new Error(`Docker HTTP ${response.status}`);
+        return decodeDockerLogStream(response.bytes);
+    }
+
     destroy() {
         if (this._destroyed)
             return;
@@ -308,12 +367,13 @@ export class DockerClient {
  * Polls Docker for container state, memory usage and disk usage.
  */
 export class DockerMonitor {
-    constructor(onUpdate) {
+    constructor(onUpdate, intervalSeconds = REFRESH_INTERVAL_SECONDS) {
         this._onUpdate = onUpdate;
         this._destroyed = false;
         this._client = new DockerClient();
         this._refreshing = false;
         this._refreshPending = false;
+        this._interval = Math.max(3, Number(intervalSeconds) || REFRESH_INTERVAL_SECONDS);
         this._lastDfAt = 0;
         this._publishedPorts = new Map();
         this._disk = {images: 0, containers: 0, volumes: 0, buildCache: 0, total: 0};
@@ -327,14 +387,34 @@ export class DockerMonitor {
             containers: [],
         };
 
+        this._startTimer();
+        this.refresh();
+    }
+
+    _startTimer() {
+        if (this._timerId) {
+            GLib.source_remove(this._timerId);
+            this._timerId = 0;
+        }
         this._timerId = GLib.timeout_add_seconds(
-            GLib.PRIORITY_DEFAULT,
-            REFRESH_INTERVAL_SECONDS,
+            GLib.PRIORITY_DEFAULT, this._interval,
             () => {
+                if (this._destroyed) {
+                    this._timerId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
                 this.refresh();
                 return GLib.SOURCE_CONTINUE;
             });
-        this.refresh();
+    }
+
+    setInterval(seconds) {
+        const value = Math.max(3, Number(seconds) || REFRESH_INTERVAL_SECONDS);
+        if (value === this._interval)
+            return;
+        this._interval = value;
+        if (!this._destroyed)
+            this._startTimer();
     }
 
     get state() {
@@ -400,6 +480,7 @@ export class DockerMonitor {
                     name: rawName.replace(/^\//, ''),
                     composeProject: labels['com.docker.compose.project'] ?? '',
                     composeService: labels['com.docker.compose.service'] ?? '',
+                    composeWorkingDir: labels['com.docker.compose.project.working_dir'] ?? '',
                     image: item.Image ?? '',
                     state,
                     status,
@@ -495,6 +576,35 @@ export class DockerMonitor {
 
     restartContainer(id) {
         return this._runAction(this._client.restartContainer, id);
+    }
+
+    async _runGroup(action, ids) {
+        if (this._destroyed || !Array.isArray(ids))
+            return;
+        try {
+            await Promise.allSettled(ids.map(id => action.call(this._client, id)));
+        } finally {
+            if (!this._destroyed)
+                await this.refresh();
+        }
+    }
+
+    stopContainers(ids) {
+        return this._runGroup(this._client.stopContainer, ids);
+    }
+
+    startContainers(ids) {
+        return this._runGroup(this._client.startContainer, ids);
+    }
+
+    restartContainers(ids) {
+        return this._runGroup(this._client.restartContainer, ids);
+    }
+
+    async getLogs(id, tail = 80) {
+        if (this._destroyed)
+            return '';
+        return this._client.logs(id, tail);
     }
 
     destroy() {

@@ -204,12 +204,13 @@ export function parseSsOutput(output) {
  * Gio.Subprocess so nothing blocks the GNOME Shell main loop.
  */
 export class PortMonitor {
-    constructor(onUpdate, getDockerPorts = null) {
+    constructor(onUpdate, getDockerPorts = null, intervalSeconds = REFRESH_INTERVAL_SECONDS) {
         this._onUpdate = onUpdate;
         this._getDockerPorts = getDockerPorts;
         this._destroyed = false;
         this._refreshing = false;
         this._refreshPending = false;
+        this._interval = Math.max(2, Number(intervalSeconds) || REFRESH_INTERVAL_SECONDS);
         this._cancellable = new Gio.Cancellable();
         this._timers = new Set();
         this._selfPid = readSelfPid();
@@ -217,8 +218,17 @@ export class PortMonitor {
         this._killBin = resolveProgram('kill', '/bin/kill');
         this._state = {available: false, ports: [], count: 0, devCount: 0};
 
+        this._startTimer();
+        this.refresh();
+    }
+
+    _startTimer() {
+        if (this._timerId) {
+            GLib.source_remove(this._timerId);
+            this._timerId = 0;
+        }
         this._timerId = GLib.timeout_add_seconds(
-            GLib.PRIORITY_DEFAULT, REFRESH_INTERVAL_SECONDS, () => {
+            GLib.PRIORITY_DEFAULT, this._interval, () => {
                 if (this._destroyed) {
                     this._timerId = 0;
                     return GLib.SOURCE_REMOVE;
@@ -226,7 +236,15 @@ export class PortMonitor {
                 this.refresh();
                 return GLib.SOURCE_CONTINUE;
             });
-        this.refresh();
+    }
+
+    setInterval(seconds) {
+        const value = Math.max(2, Number(seconds) || REFRESH_INTERVAL_SECONDS);
+        if (value === this._interval)
+            return;
+        this._interval = value;
+        if (!this._destroyed)
+            this._startTimer();
     }
 
     get state() {

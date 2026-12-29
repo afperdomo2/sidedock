@@ -46,6 +46,7 @@ export class StatsPopup {
         this._monitor = monitor;
         this._destroyed = false;
         this._cards = {};
+        this._processRows = {cpu: [], mem: []};
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
         this._menu.box.add_style_class_name('rincon-stats-menu');
@@ -67,8 +68,10 @@ export class StatsPopup {
         this._menu.connect('open-state-changed', (menu, open) => {
             if (this._destroyed)
                 return;
-            if (open)
+            if (open) {
                 this._render(this._monitor.state);
+                this._monitor?.refreshProcesses?.();
+            }
         });
     }
 
@@ -152,7 +155,92 @@ export class StatsPopup {
         grid.add_child(right);
         this._content.add_child(grid);
 
+        this._loadLabel = new St.Label({
+            text: 'Carga: --',
+            style_class: 'rincon-stats-loadavg',
+        });
+        this._content.add_child(this._loadLabel);
+        const processBox = new St.BoxLayout({
+            style_class: 'rincon-stats-process-columns',
+        });
+        this._processRows.cpu = this._makeProcessColumn('Más CPU', 'cpu', processBox);
+        this._processRows.mem = this._makeProcessColumn('Más RAM', 'mem', processBox);
+        this._content.add_child(processBox);
+
         this._render(this._monitor.state);
+    }
+
+    _makeProcessColumn(title, type, container) {
+        const column = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-stats-process-column',
+            width: 182,
+        });
+        column.add_child(new St.Label({
+            text: title,
+            style_class: 'rincon-stats-process-title',
+        }));
+        const rows = [];
+        for (let i = 0; i < 3; i++) {
+            const row = new St.BoxLayout({
+                style_class: 'rincon-stats-process-row',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            const name = new St.Label({
+                text: '',
+                style_class: 'rincon-stats-process-name',
+                x_expand: true,
+            });
+            name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            name.clutter_text.line_wrap = false;
+            const value = new St.Label({
+                text: '',
+                style_class: 'rincon-stats-process-value',
+            });
+            const kill = new St.Button({
+                style_class: 'rincon-stats-process-kill',
+                reactive: true,
+                track_hover: true,
+                can_focus: false,
+                accessible_name: 'Matar proceso',
+                child: new St.Icon({
+                    icon_name: 'process-stop-symbolic',
+                    icon_size: 11,
+                    style_class: 'rincon-stats-process-kill-icon',
+                }),
+            });
+            const ref = {row, name, value, kill, pid: null};
+            kill.connect('clicked', () => {
+                if (ref.pid && !this._destroyed)
+                    this._monitor?.killProcess?.(ref.pid);
+            });
+            row.add_child(name);
+            row.add_child(value);
+            row.add_child(kill);
+            column.add_child(row);
+            rows.push(ref);
+        }
+        container.add_child(column);
+        return rows;
+    }
+
+    _updateProcessRows(type, entries) {
+        const rows = this._processRows[type] ?? [];
+        rows.forEach((ref, index) => {
+            const entry = entries[index];
+            ref.row.visible = Boolean(entry);
+            if (!entry) {
+                ref.pid = null;
+                return;
+            }
+            ref.pid = entry.pid;
+            ref.name.text = entry.name || '?';
+            ref.value.text = type === 'cpu'
+                ? `${Math.round(entry.cpu ?? 0)}%`
+                : formatMemory(entry.memBytes ?? 0);
+            ref.kill.visible = Boolean(entry.killable);
+            ref.kill.accessible_name = `Matar ${entry.name} (${entry.pid})`;
+        });
     }
 
     _render(state) {
@@ -220,6 +308,12 @@ export class StatsPopup {
                 lines: ['No configurada', ''],
             });
         }
+
+        const load = Array.isArray(state.loadAverage) ? state.loadAverage : [0, 0, 0];
+        this._loadLabel.text =
+            `Carga: ${load.map(value => Number(value).toFixed(2)).join(' · ')}`;
+        this._updateProcessRows('cpu', state.topCpu ?? []);
+        this._updateProcessRows('mem', state.topMem ?? []);
     }
 
     _makeDetailCard({iconFile, title, color, lineCount}) {
@@ -317,6 +411,7 @@ export class StatsPopup {
             return;
         this._destroyed = true;
         this._cards = {};
+        this._processRows = {cpu: [], mem: []};
 
         if (this._menu) {
             this._manager?.removeMenu(this._menu);

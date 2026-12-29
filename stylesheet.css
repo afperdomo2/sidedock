@@ -1095,3 +1095,166 @@
 .rincon-action-icon {
     color: #ffffff;
 }
+
+/* Monospace numbers keep counters from jumping */
+.rincon-stat,
+.rincon-ports-bar-count,
+.rincon-docker-count,
+.rincon-opencode-bar-percent,
+.rincon-weather-temp,
+.rincon-stats-detail-value,
+.rincon-ports-port,
+.rincon-opencode-card-percent,
+.rincon-stats-process-value {
+    font-family: monospace;
+}
+
+/* Comfortable density */
+.rincon-density-comfortable .rincon-stat,
+.rincon-density-comfortable .rincon-ports-bar-title,
+.rincon-density-comfortable .rincon-docker-title-small,
+.rincon-density-comfortable .rincon-opencode-bar-title {
+    font-size: 12px;
+}
+
+.rincon-density-comfortable .rincon-ports-bar-count,
+.rincon-density-comfortable .rincon-docker-count,
+.rincon-density-comfortable .rincon-opencode-bar-percent,
+.rincon-density-comfortable .rincon-weather-desc,
+.rincon-density-comfortable .rincon-weather-city {
+    font-size: 11px;
+}
+
+.rincon-density-comfortable .rincon-weather-temp {
+    font-size: 18px;
+}
+
+/* Stats processes */
+.rincon-stats-loadavg {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 10px;
+}
+
+.rincon-stats-process-columns {
+    spacing: 8px;
+}
+
+.rincon-stats-process-column {
+    spacing: 3px;
+}
+
+.rincon-stats-process-title {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.rincon-stats-process-row {
+    spacing: 4px;
+}
+
+.rincon-stats-process-name {
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 10px;
+}
+
+.rincon-stats-process-value {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 10px;
+    width: 40px;
+}
+
+.rincon-stats-process-kill {
+    padding: 1px 2px;
+    border-radius: 4px;
+}
+
+.rincon-stats-process-kill:hover {
+    background-color: rgba(255, 95, 95, 0.28);
+}
+
+.rincon-stats-process-kill-icon {
+    color: rgba(255, 255, 255, 0.62);
+}
+
+/* Copy and compact icon actions */
+.rincon-ports-icon-action,
+.rincon-docker-icon-action {
+    padding: 4px 5px;
+}
+
+.rincon-docker-group-action {
+    padding: 2px 4px;
+    border-radius: 5px;
+    background-color: transparent;
+}
+
+.rincon-docker-group-action:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-docker-group-danger {
+    background-color: rgba(255, 95, 95, 0.22);
+}
+
+.rincon-docker-log-back {
+    padding: 3px 5px;
+}
+
+.rincon-docker-logs {
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 10px;
+    font-family: monospace;
+    padding: 4px 2px;
+}
+
+/* Weather popup additions */
+.rincon-weather-actions {
+    spacing: 2px;
+}
+
+.rincon-weather-action {
+    padding: 4px 5px;
+    border-radius: 6px;
+}
+
+.rincon-weather-action:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-weather-action-icon {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.rincon-weather-updated {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+}
+
+.rincon-weather-status {
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 11px;
+}
+
+.rincon-weather-forecast {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 10px;
+}
+
+/* OpenCode history */
+.rincon-opencode-history-title {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.rincon-opencode-history-empty {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+    padding: 4px 2px;
+}
+
+.rincon-opencode-history {
+    padding: 0;
+}

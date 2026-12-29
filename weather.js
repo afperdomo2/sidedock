@@ -6,7 +6,9 @@ const LOCATION_URL = 'https://ipwho.is/';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast' +
     '?latitude={lat}&longitude={lon}' +
     '&current=temperature_2m,apparent_temperature,relative_humidity_2m,' +
-    'weather_code,wind_speed_10m,is_day&timezone=auto';
+    'weather_code,wind_speed_10m,is_day' +
+    '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&forecast_days=1&timezone=auto&temperature_unit={unit}&wind_speed_unit={wind}';
 const REFRESH_INTERVAL_SECONDS = 10 * 60;
 const LOCATION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const HTTP_TIMEOUT_SECONDS = 10;
@@ -18,9 +20,15 @@ const INITIAL_STATE = {
     apparentTemperature: null,
     humidity: null,
     windSpeed: null,
+    tempMax: null,
+    tempMin: null,
+    precipProb: null,
     description: '',
     iconFile: 'cloudy.svg',
     isCustom: false,
+    unit: 'celsius',
+    updatedAt: 0,
+    error: false,
 };
 
 function describeWeather(code, isDay) {
@@ -109,26 +117,49 @@ export class WeatherMonitor {
         this._session = new Soup.Session();
         this._session.set_timeout(HTTP_TIMEOUT_SECONDS);
         this._location = readCachedLocation();
-        this._state = {...INITIAL_STATE, isCustom: settings.get_boolean('weather-custom-location')};
+        this._state = {
+            ...INITIAL_STATE,
+            isCustom: settings.get_boolean('weather-custom-location'),
+            unit: settings.get_string('weather-unit'),
+        };
 
         for (const key of [
             'weather-custom-location',
             'weather-place',
             'weather-latitude',
             'weather-longitude',
+            'weather-unit',
+            'weather-interval',
         ]) {
             this._settingsSignalIds.push([this._settings, this._settings.connect(
                 `changed::${key}`, () => this._onSettingsChanged())]);
         }
 
+        this._startTimer();
+        this.refresh();
+    }
+
+    _intervalSeconds() {
+        const value = Number(this._settings?.get_int('weather-interval'));
+        return Number.isFinite(value) && value >= 60 ? value : REFRESH_INTERVAL_SECONDS;
+    }
+
+    _startTimer() {
+        if (this._timerId) {
+            GLib.source_remove(this._timerId);
+            this._timerId = 0;
+        }
         this._timerId = GLib.timeout_add_seconds(
             GLib.PRIORITY_DEFAULT,
-            REFRESH_INTERVAL_SECONDS,
+            this._intervalSeconds(),
             () => {
+                if (this._destroyed) {
+                    this._timerId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
                 this.refresh();
                 return GLib.SOURCE_CONTINUE;
             });
-        this.refresh();
     }
 
     _onSettingsChanged() {
@@ -138,8 +169,10 @@ export class WeatherMonitor {
             GLib.PRIORITY_DEFAULT, 150,
             () => {
                 this._settingsDebounceId = 0;
-                if (!this._destroyed)
+                if (!this._destroyed) {
+                    this._startTimer();
                     this.refresh();
+                }
                 return GLib.SOURCE_REMOVE;
             });
     }
@@ -235,9 +268,14 @@ export class WeatherMonitor {
             const location = await this._resolveLocation();
             if (this._destroyed)
                 return;
+            const unit = this._settings.get_string('weather-unit') === 'fahrenheit'
+                ? 'fahrenheit'
+                : 'celsius';
             const url = FORECAST_URL
                 .replace('{lat}', String(location.latitude))
-                .replace('{lon}', String(location.longitude));
+                .replace('{lon}', String(location.longitude))
+                .replace('{unit}', unit)
+                .replace('{wind}', unit === 'fahrenheit' ? 'mph' : 'kmh');
             const data = await this._fetchJson(url);
             if (this._destroyed)
                 return;
@@ -248,6 +286,14 @@ export class WeatherMonitor {
             const code = Number(current.weather_code);
             const isDay = Number(current.is_day);
             const {description, iconFile} = describeWeather(code, isDay);
+            const daily = data?.daily ?? {};
+            const numberOrNull = value => typeof value === 'number' && Number.isFinite(value)
+                ? value
+                : null;
+            const firstValue = key => {
+                const values = daily[key];
+                return Array.isArray(values) ? numberOrNull(values[0]) : null;
+            };
             this._state = {
                 available: true,
                 city: location.city || '',
@@ -262,8 +308,14 @@ export class WeatherMonitor {
                 windSpeed: typeof current.wind_speed_10m === 'number'
                     ? current.wind_speed_10m
                     : null,
+                tempMax: firstValue('temperature_2m_max'),
+                tempMin: firstValue('temperature_2m_min'),
+                precipProb: firstValue('precipitation_probability_max'),
                 description,
                 iconFile,
+                unit,
+                updatedAt: Date.now(),
+                error: false,
             };
         } catch {
             if (this._destroyed)
@@ -271,9 +323,14 @@ export class WeatherMonitor {
             if (this._state.available) {
                 // Keep the last known reading so the bar does not flicker when
                 // the network blips; the next timer tick will retry.
-                this._state = {...this._state};
+                this._state = {...this._state, error: true};
             } else {
-                this._state = {...INITIAL_STATE};
+                this._state = {
+                    ...INITIAL_STATE,
+                    isCustom: this._settings?.get_boolean('weather-custom-location') ?? false,
+                    unit: this._settings?.get_string('weather-unit') ?? 'celsius',
+                    error: true,
+                };
             }
         } finally {
             this._refreshing = false;

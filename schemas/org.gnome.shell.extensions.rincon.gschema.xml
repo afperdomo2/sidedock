@@ -37,5 +37,97 @@
       <summary>Longitude of the selected weather location</summary>
       <description>Longitude in decimal degrees.</description>
     </key>
+    <key name="weather-unit" type="s">
+      <default>'celsius'</default>
+      <summary>Temperature unit for weather</summary>
+      <description>Unit sent to Open-Meteo and shown in the weather popup.</description>
+      <choices>
+        <choice value="celsius"/>
+        <choice value="fahrenheit"/>
+      </choices>
+    </key>
+
+    <key name="show-stats" type="b">
+      <default>true</default>
+      <summary>Show the system usage block</summary>
+      <description>Show CPU, RAM and SWAP in the bar.</description>
+    </key>
+    <key name="show-ports" type="b">
+      <default>true</default>
+      <summary>Show the ports token</summary>
+      <description>Show the listening development ports token in the bar.</description>
+    </key>
+    <key name="show-docker" type="b">
+      <default>true</default>
+      <summary>Show the Docker token</summary>
+      <description>Show the Docker token in the bar.</description>
+    </key>
+    <key name="show-opencode" type="b">
+      <default>true</default>
+      <summary>Show the OpenCode Go token</summary>
+      <description>Show the OpenCode Go monthly usage token in the bar.</description>
+    </key>
+    <key name="show-weather" type="b">
+      <default>true</default>
+      <summary>Show the weather block</summary>
+      <description>Show the weather block in the bar.</description>
+    </key>
+    <key name="auto-hide-idle" type="b">
+      <default>true</default>
+      <summary>Hide idle blocks</summary>
+      <description>Hide ports with no dev listeners, Docker without daemon, OpenCode without credentials and weather without data.</description>
+    </key>
+    <key name="density" type="s">
+      <default>'compact'</default>
+      <summary>Text density</summary>
+      <description>Compact keeps the current sizes; comfortable increases sizes slightly.</description>
+      <choices>
+        <choice value="compact"/>
+        <choice value="comfortable"/>
+      </choices>
+    </key>
+    <key name="bar-profile" type="s">
+      <default>'all'</default>
+      <summary>Token visibility profile</summary>
+      <description>Preset that controls which blocks are available in the bar.</description>
+      <choices>
+        <choice value="all"/>
+        <choice value="work"/>
+        <choice value="personal"/>
+        <choice value="presentation"/>
+      </choices>
+    </key>
+
+    <key name="stats-interval" type="i">
+      <default>2</default>
+      <summary>Stats refresh interval in seconds</summary>
+      <range min="1" max="60"/>
+    </key>
+    <key name="ports-interval" type="i">
+      <default>5</default>
+      <summary>Ports refresh interval in seconds</summary>
+      <range min="2" max="120"/>
+    </key>
+    <key name="docker-interval" type="i">
+      <default>10</default>
+      <summary>Docker refresh interval in seconds</summary>
+      <range min="3" max="300"/>
+    </key>
+    <key name="opencode-interval" type="i">
+      <default>300</default>
+      <summary>OpenCode Go refresh interval in seconds</summary>
+      <range min="30" max="3600"/>
+    </key>
+    <key name="weather-interval" type="i">
+      <default>600</default>
+      <summary>Weather refresh interval in seconds</summary>
+      <range min="60" max="3600"/>
+    </key>
+
+    <key name="cycle-panels" type="as">
+      <default>['&lt;Super&gt;&lt;Alt&gt;r']</default>
+      <summary>Global shortcut to cycle bar panels</summary>
+      <description>Cycles focus through the visible popup panels.</description>
+    </key>
   </schema>
 </schemalist>

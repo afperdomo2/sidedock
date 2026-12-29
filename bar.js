@@ -1,7 +1,9 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -100,6 +102,29 @@ export class RinconBar {
         this._statsState = null;
         this._statHoverKey = null;
         this._statHoverActor = null;
+        this._portsState = null;
+        this._dockerState = null;
+        this._opencodeState = null;
+        this._weatherState = null;
+        this._tokenTooltip = null;
+        this._tokenHoverKey = null;
+        this._tokenHoverActor = null;
+        this._relevant = {
+            stats: true,
+            ports: false,
+            docker: false,
+            opencode: false,
+            weather: false,
+        };
+        this._visibleTokens = {
+            stats: true,
+            ports: false,
+            docker: false,
+            opencode: false,
+            weather: false,
+        };
+        this._opencodeNotifyReset = null;
+        this._opencodeNotified = new Set();
 
         this._volume = 0;
         this._volumeMuted = false;
@@ -302,11 +327,12 @@ export class RinconBar {
         this._controlsRow.add_child(new St.Widget({x_expand: true}));
         this._controlsRow.add_child(this._volumeBox);
 
-        this.actor.add_child(new St.Label({
+        this._rightSeparator = new St.Label({
             text: '\u2502',
             style_class: 'rincon-separator',
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        this.actor.add_child(this._rightSeparator);
 
         this._statsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -331,6 +357,12 @@ export class RinconBar {
             child: this._statsBox,
         });
         this.actor.add_child(this._statsButton);
+        this._tokensSeparator = new St.Label({
+            text: '\u2502',
+            style_class: 'rincon-separator',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.actor.add_child(this._tokensSeparator);
 
         this._statsTooltip = new St.Label({
             style_class: 'rincon-stats-tooltip',
@@ -338,6 +370,12 @@ export class RinconBar {
             visible: false,
         });
         Main.uiGroup.add_child(this._statsTooltip);
+        this._tokenTooltip = new St.Label({
+            style_class: 'rincon-stats-tooltip',
+            reactive: false,
+            visible: false,
+        });
+        Main.uiGroup.add_child(this._tokenTooltip);
 
         this._statusCluster = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -375,11 +413,12 @@ export class RinconBar {
             child: opencodeRow,
         });
         this._servicesStrip.add_child(this._opencodeButton);
-        this._servicesStrip.add_child(new St.Label({
+        this._dotAfterOpenCode = new St.Label({
             text: '·',
             style_class: 'rincon-token-dot',
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        this._servicesStrip.add_child(this._dotAfterOpenCode);
 
         const portsChip = new St.BoxLayout({
             style_class: 'rincon-ports-bar-chip',
@@ -407,11 +446,12 @@ export class RinconBar {
             child: portsChip,
         });
         this._servicesStrip.add_child(this._portsButton);
-        this._servicesStrip.add_child(new St.Label({
+        this._dotAfterPorts = new St.Label({
             text: '·',
             style_class: 'rincon-token-dot',
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        this._servicesStrip.add_child(this._dotAfterPorts);
 
         const dockerChip = new St.BoxLayout({
             style_class: 'rincon-docker-chip',
@@ -499,6 +539,11 @@ export class RinconBar {
         this._statusCluster.add_child(this._weatherButton);
         this.actor.add_child(this._statusCluster);
 
+        this._attachTokenTooltip('opencode', this._opencodeButton);
+        this._attachTokenTooltip('ports', this._portsButton);
+        this._attachTokenTooltip('docker', this._dockerButton);
+        this._attachTokenTooltip('weather', this._weatherButton);
+
         this._panGesture = new Clutter.PanGesture({
             begin_threshold: 2,
         });
@@ -537,7 +582,9 @@ export class RinconBar {
         this._media = new MediaController(state => this._updateMediaState(state));
         this._updateMediaState(this._media.state);
 
-        this._stats = new StatsMonitor(state => this._updateStats(state));
+        this._stats = new StatsMonitor(
+            state => this._updateStats(state),
+            this._settings.get_int('stats-interval'));
         this._statsPopup = new StatsPopup(this._statsButton, this._stats);
         this._statsButton.connect('clicked', () => {
             this._hideStatTooltip();
@@ -545,16 +592,18 @@ export class RinconBar {
         });
         this._updateStats(this._stats.state);
 
-        this._dockerMonitor = new DockerMonitor(state => this._updateDockerState(state));
+        this._dockerMonitor = new DockerMonitor(
+            state => this._updateDockerState(state),
+            this._settings.get_int('docker-interval'));
         this._dockerPopup = new DockerPopup(
-            this._dockerButton, this._dockerMonitor,
-            () => this._dockerMonitor?.refresh());
+            this._dockerButton, this._dockerMonitor);
         this._dockerButton.connect('clicked', () => this._dockerPopup?.toggle());
         this._updateDockerState(this._dockerMonitor.state);
 
         this._portsMonitor = new PortMonitor(
             state => this._updatePortsState(state),
-            () => this._dockerMonitor?.publishedPorts ?? null);
+            () => this._dockerMonitor?.publishedPorts ?? null,
+            this._settings.get_int('ports-interval'));
         this._portsPopup = new PortPopup(this._portsButton, this._portsMonitor, {
             onStopContainer: async id => {
                 await this._dockerMonitor?.stopContainer(id);
@@ -571,11 +620,37 @@ export class RinconBar {
         this._updateWeatherState(this._weather.state);
 
         this._opencodeMonitor = new OpenCodeGoMonitor(
-            state => this._updateOpenCodeState(state));
+            state => this._updateOpenCodeState(state),
+            this._settings.get_int('opencode-interval'));
         this._opencodePopup = new OpenCodeGoPopup(
             this._opencodeButton, this._opencodeMonitor);
         this._opencodeButton.connect('clicked', () => this._opencodePopup?.toggle());
         this._updateOpenCodeState(this._opencodeMonitor.state);
+
+        this._applyDensity();
+        this._updateVisibility();
+        this._registerKeybinding();
+
+        for (const [key, callback] of [
+            ['density', () => this._applyDensity()],
+            ['bar-profile', () => this._updateVisibility()],
+            ['auto-hide-idle', () => this._updateVisibility()],
+            ['show-stats', () => this._updateVisibility()],
+            ['show-ports', () => this._updateVisibility()],
+            ['show-docker', () => this._updateVisibility()],
+            ['show-opencode', () => this._updateVisibility()],
+            ['show-weather', () => this._updateVisibility()],
+            ['stats-interval', () => this._stats?.setInterval(
+                this._settings.get_int('stats-interval'))],
+            ['ports-interval', () => this._portsMonitor?.setInterval(
+                this._settings.get_int('ports-interval'))],
+            ['docker-interval', () => this._dockerMonitor?.setInterval(
+                this._settings.get_int('docker-interval'))],
+            ['opencode-interval', () => this._opencodeMonitor?.setInterval(
+                this._settings.get_int('opencode-interval'))],
+        ]) {
+            this._connect(this._settings, `changed::${key}`, callback);
+        }
 
         this._restorePosition();
         this._updateCursor();
@@ -583,6 +658,275 @@ export class RinconBar {
 
     _connect(object, signal, callback) {
         this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _profileAllows(profile, key) {
+        if (profile === 'work')
+            return ['stats', 'ports', 'docker', 'opencode'].includes(key);
+        if (profile === 'personal')
+            return ['stats', 'opencode', 'weather'].includes(key);
+        if (profile === 'presentation')
+            return false;
+        return true;
+    }
+
+    _updateVisibility() {
+        if (this._destroyed || !this._settings)
+            return;
+        const settings = this._settings;
+        const profile = settings.get_string('bar-profile');
+        const autoHide = settings.get_boolean('auto-hide-idle');
+        const allow = key => this._profileAllows(profile, key);
+        const show = {
+            stats: allow('stats') && settings.get_boolean('show-stats'),
+            ports: allow('ports') && settings.get_boolean('show-ports') &&
+                (!autoHide || this._relevant.ports),
+            docker: allow('docker') && settings.get_boolean('show-docker') &&
+                (!autoHide || this._relevant.docker),
+            opencode: allow('opencode') && settings.get_boolean('show-opencode') &&
+                (!autoHide || this._relevant.opencode),
+            weather: allow('weather') && settings.get_boolean('show-weather') &&
+                (!autoHide || this._relevant.weather),
+        };
+        this._visibleTokens = show;
+        if (this._statsButton)
+            this._statsButton.visible = show.stats;
+        if (this._portsButton)
+            this._portsButton.visible = show.ports;
+        if (this._dockerButton)
+            this._dockerButton.visible = show.docker;
+        if (this._opencodeButton)
+            this._opencodeButton.visible = show.opencode;
+        if (this._weatherButton)
+            this._weatherButton.visible = show.weather;
+        const anyService = show.opencode || show.ports || show.docker;
+        if (this._servicesStrip)
+            this._servicesStrip.visible = anyService;
+        if (this._dotAfterOpenCode)
+            this._dotAfterOpenCode.visible = show.opencode && (show.ports || show.docker);
+        if (this._dotAfterPorts)
+            this._dotAfterPorts.visible = show.ports && show.docker;
+        if (this._statusCluster)
+            this._statusCluster.visible = anyService || show.weather;
+        if (this._rightSeparator)
+            this._rightSeparator.visible = show.stats || anyService || show.weather;
+        if (this._tokensSeparator)
+            this._tokensSeparator.visible = show.stats && (anyService || show.weather);
+
+        if (this._tokenHoverKey && !show[this._tokenHoverKey])
+            this._hideTokenTooltip();
+        if (!show.stats)
+            this._hideStatTooltip();
+
+        for (const [key, popup] of [
+            ['stats', this._statsPopup],
+            ['ports', this._portsPopup],
+            ['docker', this._dockerPopup],
+            ['opencode', this._opencodePopup],
+            ['weather', this._weatherPopup],
+        ]) {
+            if (!show[key] && popup?.isOpen)
+                popup.toggle();
+        }
+    }
+
+    _applyDensity() {
+        if (!this.actor || !this._settings || this._destroyed)
+            return;
+        if (this._settings.get_string('density') === 'comfortable')
+            this.actor.add_style_class_name('rincon-density-comfortable');
+        else
+            this.actor.remove_style_class_name('rincon-density-comfortable');
+    }
+
+    _registerKeybinding() {
+        try {
+            Main.wm.addKeybinding(
+                'cycle-panels', this._settings, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL, () => this._cyclePanels());
+        } catch (e) {
+            console.warn(`[rincon] No se pudo registrar el atajo: ${e.message}`);
+        }
+    }
+
+    _cyclePanels() {
+        if (this._destroyed)
+            return;
+        const entries = [
+            ['stats', this._statsPopup],
+            ['ports', this._portsPopup],
+            ['docker', this._dockerPopup],
+            ['opencode', this._opencodePopup],
+            ['weather', this._weatherPopup],
+        ].filter(([key, popup]) => popup && this._visibleTokens[key]);
+        if (!entries.length)
+            return;
+        const current = entries.findIndex(([, popup]) => popup.isOpen);
+        for (const [, popup] of entries) {
+            if (popup.isOpen)
+                popup.toggle();
+        }
+        if (current >= 0) {
+            if (entries.length > 1)
+                entries[(current + 1) % entries.length][1].toggle();
+            return;
+        }
+        entries[0][1].toggle();
+    }
+
+    _attachTokenTooltip(key, actor) {
+        this._connect(actor, 'notify::hover', () => {
+            if (!actor.visible)
+                return;
+            if (actor.hover)
+                this._showTokenTooltip(key, actor);
+            else if (this._tokenHoverKey === key)
+                this._hideTokenTooltip();
+        });
+    }
+
+    _tokenTooltipText(key) {
+        switch (key) {
+        case 'opencode': {
+            const state = this._opencodeState;
+            if (!state?.available) {
+                if (state?.error === 'no-credentials')
+                    return 'OpenCode Go: sin credencial';
+                return 'OpenCode Go: sin datos';
+            }
+            const meters = state.meters ?? {};
+            const part = (label, meter) => meter
+                ? `${label} ${Math.round(meter.percent)} %`
+                : null;
+            const parts = [
+                'OpenCode Go',
+                part('Mensual', meters.monthly),
+                part('Semanal', meters.weekly),
+                part('5 h', meters.rolling),
+            ].filter(Boolean);
+            if (state.error)
+                parts.push('sin conexión');
+            return parts.join(' · ');
+        }
+        case 'ports': {
+            const state = this._portsState;
+            if (!state?.available)
+                return 'Puertos: sin datos';
+            const list = (state.ports ?? []).slice(0, 3)
+                .map(entry => entry.service
+                    ? `${entry.port} ${entry.service}`
+                    : `${entry.port}`)
+                .join(', ');
+            return `Puertos: ${state.count ?? 0} en escucha · ` +
+                `${state.devCount ?? 0} de desarrollo` +
+                `${list ? ` · ${list}` : ''}`;
+        }
+        case 'docker': {
+            const state = this._dockerState;
+            if (!state?.available)
+                return 'Docker no disponible';
+            return `Docker: ${state.activeCount} activos de ${state.totalCount} · ` +
+                `${formatBytes(state.memoryBytes)} RAM · ` +
+                `${formatBytes(state.diskBytes)} en disco`;
+        }
+        case 'weather': {
+            const state = this._weatherState;
+            if (!state?.available)
+                return 'Clima no disponible';
+            const parts = [
+                `Clima: ${Math.round(state.temperature)}° ${state.description}`,
+            ];
+            if (typeof state.apparentTemperature === 'number')
+                parts.push(`Sensación ${Math.round(state.apparentTemperature)}°`);
+            if (typeof state.humidity === 'number')
+                parts.push(`Humedad ${Math.round(state.humidity)} %`);
+            if (typeof state.windSpeed === 'number') {
+                const windUnit = state.unit === 'fahrenheit' ? 'mph' : 'km/h';
+                parts.push(`Viento ${Math.round(state.windSpeed)} ${windUnit}`);
+            }
+            if (state.city)
+                parts.push(state.city);
+            return parts.join(' · ');
+        }
+        default:
+            return '';
+        }
+    }
+
+    _showTokenTooltip(key, actor) {
+        if (this._destroyed || this._actorDisposed || !this._tokenTooltip)
+            return;
+        const text = this._tokenTooltipText(key);
+        if (!text) {
+            this._hideTokenTooltip();
+            return;
+        }
+        this._tokenHoverKey = key;
+        this._tokenHoverActor = actor;
+        this._tokenTooltip.text = text;
+        this._tokenTooltip.visible = true;
+        const [, natWidth] = this._tokenTooltip.get_preferred_width(-1);
+        const [, natHeight] = this._tokenTooltip.get_preferred_height(natWidth);
+        this._tokenTooltip.set_size(natWidth, natHeight);
+
+        const [actorX, actorY] = actor.get_transformed_position();
+        const actorWidth = actor.width || natWidth;
+        const actorHeight = actor.height || 0;
+        const monitor = Main.layoutManager.findMonitorForActor?.(actor) ??
+            Main.layoutManager.primaryMonitor;
+        let x = actorX + (actorWidth - natWidth) / 2;
+        let y = actorY - natHeight - 8;
+        if (monitor) {
+            x = Math.max(monitor.x + 8,
+                Math.min(x, monitor.x + monitor.width - natWidth - 8));
+            if (y < monitor.y + 8)
+                y = actorY + actorHeight + 8;
+        }
+        this._tokenTooltip.set_position(Math.round(x), Math.round(y));
+    }
+
+    _hideTokenTooltip(key = null) {
+        if (key && this._tokenHoverKey !== key)
+            return;
+        this._tokenHoverKey = null;
+        this._tokenHoverActor = null;
+        if (this._tokenTooltip)
+            this._tokenTooltip.visible = false;
+    }
+
+    _refreshTokenTooltip(key) {
+        if (this._tokenTooltip?.visible && this._tokenHoverKey === key &&
+            this._tokenHoverActor) {
+            this._showTokenTooltip(key, this._tokenHoverActor);
+        }
+    }
+
+    _maybeNotifyOpenCode(state) {
+        if (!state?.available)
+            return;
+        const monthly = state.meters?.monthly;
+        if (!monthly)
+            return;
+        const resetKey = monthly.resetsAt ?? 'no-reset';
+        if (resetKey !== this._opencodeNotifyReset) {
+            this._opencodeNotifyReset = resetKey;
+            this._opencodeNotified.clear();
+        }
+        const percent = monthly.percent ?? 0;
+        const threshold = percent >= 90 ? 90 : percent >= 80 ? 80 : null;
+        if (threshold === null || this._opencodeNotified.has(threshold))
+            return;
+        if (threshold === 90)
+            this._opencodeNotified.add(80);
+        this._opencodeNotified.add(threshold);
+        try {
+            if (typeof Main.notify === 'function') {
+                Main.notify('OpenCode Go',
+                    `Consumo mensual al ${Math.round(percent)} % (umbral ${threshold} %)`);
+            }
+        } catch {
+            // Notifications are best effort.
+        }
     }
 
     _makeMediaButton(iconName, accessibleName, callback, local = false) {
@@ -620,9 +964,10 @@ export class RinconBar {
         const value = new St.Label({
             text: initialText,
             style_class: 'rincon-stat',
-            width: 44,
+            width: 32,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        value.clutter_text.x_align = Clutter.ActorAlign.END;
         const bar = new St.DrawingArea({
             style_class: 'rincon-stat-bar',
             width: 32,
@@ -1106,6 +1451,8 @@ export class RinconBar {
             !this._dockerButton || !this._dockerDot || !this._dockerCountLabel)
             return;
 
+        this._dockerState = state;
+        this._relevant.docker = Boolean(state.available);
         this._dockerTitleLabel.text = 'Docker';
         if (state.available) {
             const count = state.activeCount;
@@ -1129,6 +1476,8 @@ export class RinconBar {
             this._dockerButton.accessible_name = 'Docker no disponible';
         }
         this._dockerPopup?.setState(state);
+        this._updateVisibility();
+        this._refreshTokenTooltip('docker');
     }
 
     _updatePortsState(state) {
@@ -1136,6 +1485,8 @@ export class RinconBar {
             !this._portsCountLabel)
             return;
 
+        this._portsState = state;
+        this._relevant.ports = Boolean(state.available && (state.devCount ?? 0) > 0);
         if (!state.available) {
             this._portsCountLabel.text = '--';
             this._portsCountLabel.remove_style_class_name('rincon-ports-bar-count-active');
@@ -1163,6 +1514,8 @@ export class RinconBar {
                     `${summary ? `. ${summary}` : ''}. Clic para ver`;
         }
         this._portsPopup?.setState(state);
+        this._updateVisibility();
+        this._refreshTokenTooltip('ports');
     }
 
     _updateOpenCodeState(state) {
@@ -1170,6 +1523,10 @@ export class RinconBar {
             !this._opencodePercentLabel)
             return;
 
+        this._opencodeState = state;
+        this._relevant.opencode = Boolean(state?.available ||
+            (state?.error && state.error !== 'no-credentials'));
+        this._maybeNotifyOpenCode(state);
         const monthly = state?.available ? state.meters?.monthly : null;
         if (monthly) {
             const percent = monthly.percent ?? 0;
@@ -1202,6 +1559,8 @@ export class RinconBar {
                 'OpenCode Go no disponible. Clic para ver detalle';
         }
         this._opencodePopup?.setState(state);
+        this._updateVisibility();
+        this._refreshTokenTooltip('opencode');
     }
 
     _updateWeatherState(state) {
@@ -1209,6 +1568,8 @@ export class RinconBar {
             !this._weatherDesc || !this._weatherCity || !this._weatherIcon)
             return;
 
+        this._weatherState = state;
+        this._relevant.weather = Boolean(state.available);
         if (!state.available) {
             this._weatherTemp.text = '--°';
             this._weatherDesc.text = 'Clima --';
@@ -1218,6 +1579,8 @@ export class RinconBar {
             });
             this._weatherButton.accessible_name = 'Clima no disponible. Clic para elegir ubicación';
             this._weatherPopup?.setState(state);
+            this._updateVisibility();
+            this._refreshTokenTooltip('weather');
             return;
         }
 
@@ -1230,6 +1593,8 @@ export class RinconBar {
         this._weatherButton.accessible_name = `Clima: ${Math.round(state.temperature)} grados, ` +
             `${state.description} en ${state.city}. Clic para ver detalles y cambiar ubicación`;
         this._weatherPopup?.setState(state);
+        this._updateVisibility();
+        this._refreshTokenTooltip('weather');
     }
 
     _updateCursor() {
@@ -1499,6 +1864,12 @@ export class RinconBar {
             this._statsTooltip.destroy();
             this._statsTooltip = null;
         }
+        if (this._tokenTooltip) {
+            this._tokenTooltip.destroy();
+            this._tokenTooltip = null;
+        }
+        this._tokenHoverKey = null;
+        this._tokenHoverActor = null;
         this._statsBox = null;
         this._statsButton = null;
         this._statsState = null;
@@ -1561,6 +1932,16 @@ export class RinconBar {
         this._opencodeStatus = null;
         this._statusCluster = null;
         this._servicesStrip = null;
+        this._rightSeparator = null;
+        this._tokensSeparator = null;
+        this._dotAfterOpenCode = null;
+        this._dotAfterPorts = null;
+
+        try {
+            Main.wm.removeKeybinding('cycle-panels');
+        } catch {
+            // Keybinding may not have been registered.
+        }
 
         for (const [object, id] of this._signals)
             object.disconnect(id);

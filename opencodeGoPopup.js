@@ -97,6 +97,8 @@ export class OpenCodeGoPopup {
         this._sourceActor = sourceActor;
         this._monitor = monitor;
         this._destroyed = false;
+        this._loading = false;
+        this._history = [];
         this._meters = {};
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
@@ -119,10 +121,8 @@ export class OpenCodeGoPopup {
         this._menu.connect('open-state-changed', (menu, open) => {
             if (this._destroyed)
                 return;
-            if (open) {
-                this._render(this._monitor?.state);
-                this._monitor?.refresh();
-            }
+            if (open)
+                this._refresh();
         });
     }
 
@@ -139,7 +139,25 @@ export class OpenCodeGoPopup {
     setState(state) {
         if (this._destroyed || !this._menu?.isOpen)
             return;
+        this._loading = false;
         this._render(state);
+    }
+
+    async _refresh() {
+        if (this._destroyed)
+            return;
+        this._loading = true;
+        this._render(this._monitor?.state);
+        try {
+            await this._monitor?.refresh();
+        } catch {
+            // The monitor reports errors through its state.
+        }
+        if (this._destroyed)
+            return;
+        this._loading = false;
+        if (this._menu?.isOpen)
+            this._render(this._monitor?.state);
     }
 
     _build() {
@@ -171,7 +189,7 @@ export class OpenCodeGoPopup {
                 y_align: Clutter.ActorAlign.CENTER,
             }),
         });
-        refresh.connect('clicked', () => this._monitor?.refresh());
+        refresh.connect('clicked', () => this._refresh());
         titleRow.add_child(refresh);
         header.add_child(titleRow);
 
@@ -269,6 +287,63 @@ export class OpenCodeGoPopup {
             this._cardsBox.add_child(card);
         }
         this._content.add_child(this._cardsBox);
+
+        this._historyTitle = new St.Label({
+            text: 'Historial mensual',
+            style_class: 'rincon-opencode-history-title',
+        });
+        this._content.add_child(this._historyTitle);
+        this._historyEmpty = new St.Label({
+            text: 'Sin historial todavía',
+            style_class: 'rincon-opencode-history-empty',
+        });
+        this._content.add_child(this._historyEmpty);
+        this._historyBar = new St.DrawingArea({
+            style_class: 'rincon-opencode-history',
+            width: BAR_WIDTH,
+            height: 34,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+        });
+        this._historyBar.connect('repaint', area => this._drawHistory(area));
+        this._content.add_child(this._historyBar);
+    }
+
+    _drawHistory(area) {
+        if (this._destroyed)
+            return;
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        try {
+            cr.setSourceRGBA(1, 1, 1, 0.06);
+            roundedRect(cr, 0, 0, width, height, 6);
+            cr.fill();
+            const history = this._history ?? [];
+            if (history.length < 2)
+                return;
+            const pad = 3;
+            const step = (width - pad * 2) / (history.length - 1);
+            cr.setSourceRGBA(0.49, 0.76, 1.0, 0.95);
+            cr.setLineWidth(1.4);
+            history.forEach((point, index) => {
+                const fraction = Math.min(1, Math.max(0, point.percent / 100));
+                const x = pad + index * step;
+                const y = height - pad - fraction * (height - pad * 2);
+                if (index === 0)
+                    cr.moveTo(x, y);
+                else
+                    cr.lineTo(x, y);
+            });
+            cr.stroke();
+            const last = history[history.length - 1];
+            const lastFraction = Math.min(1, Math.max(0, last.percent / 100));
+            const lastX = width - pad;
+            const lastY = height - pad - lastFraction * (height - pad * 2);
+            cr.arc(lastX, lastY, 2, 0, Math.PI * 2);
+            cr.fill();
+        } finally {
+            cr.$dispose();
+        }
     }
 
     _drawBar(area, meterState) {
@@ -306,9 +381,10 @@ export class OpenCodeGoPopup {
         const updated = state?.updatedAt ? formatClock(state.updatedAt) : null;
 
         if (loaded && updated) {
-            this._summaryLabel.text = error
+            const base = error
                 ? `Últimos datos de ${updated}`
                 : `Actualizado a las ${updated}`;
+            this._summaryLabel.text = this._loading ? `${base} · Actualizando…` : base;
         } else if (!loaded && !error) {
             this._summaryLabel.text = 'Consultando…';
         } else {
@@ -325,6 +401,13 @@ export class OpenCodeGoPopup {
         this._messageLabel.text = message;
         this._messageLabel.visible = Boolean(message);
         this._cardsBox.visible = loaded;
+
+        this._history = Array.isArray(state?.history) ? state.history : [];
+        const hasHistory = this._history.length >= 2;
+        this._historyTitle.visible = loaded;
+        this._historyEmpty.visible = loaded && !hasHistory;
+        this._historyBar.visible = loaded && hasHistory;
+        this._historyBar.queue_repaint();
 
         for (const def of METERS) {
             const refs = this._meters[def.key];
@@ -374,6 +457,10 @@ export class OpenCodeGoPopup {
         this._summaryLabel = null;
         this._messageLabel = null;
         this._cardsBox = null;
+        this._historyTitle = null;
+        this._historyEmpty = null;
+        this._historyBar = null;
+        this._history = [];
         this._sourceActor = null;
         this._monitor = null;
     }
