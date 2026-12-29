@@ -10,6 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 const ROW_HEIGHT = 52;
 const MAX_LIST_HEIGHT = 302;
 const FORCE_DELAY_MS = 500;
+const FORCE_RETRY_MS = 1500;
 const XDG_OPEN = GLib.find_program_in_path('xdg-open') ?? '/usr/bin/xdg-open';
 
 function ellipsize(label) {
@@ -20,6 +21,8 @@ function ellipsize(label) {
 /**
  * Popup attached to the ports chip: lists listening TCP ports with their
  * process, bind address and actions to open, kill or stop the Docker container.
+ * Rows are rebuilt only when the visible data changes, keeping the scroll
+ * position during the periodic monitor refreshes.
  */
 export class PortPopup {
     constructor(sourceActor, monitor, actions = {}) {
@@ -29,7 +32,11 @@ export class PortPopup {
         this._destroyed = false;
         this._showDevOnly = false;
         this._terminating = new Map();
+        this._pendingTimers = new Map();
         this._stoppingPorts = new Set();
+        this._lastSignature = null;
+        this._pendingScrollReset = false;
+        this._scroll = null;
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
         this._menu.box.add_style_class_name('rincon-ports-menu');
@@ -50,11 +57,16 @@ export class PortPopup {
             if (this._destroyed)
                 return;
             if (open) {
-                this._terminating.clear();
+                this._clearTerminating();
+                this._stoppingPorts.clear();
+                this._lastSignature = null;
+                this._pendingScrollReset = true;
                 this._render(this._monitor.state);
                 this._monitor?.refresh();
             } else {
-                this._terminating.clear();
+                this._clearTerminating();
+                this._lastSignature = null;
+                this._scroll = null;
             }
         });
     }
@@ -77,6 +89,7 @@ export class PortPopup {
 
     _clear() {
         this._content.destroy_all_children();
+        this._scroll = null;
     }
 
     _makeIcon(iconName, size, styleClass) {
@@ -88,27 +101,92 @@ export class PortPopup {
         });
     }
 
+    _pendingPhase(port) {
+        const pending = this._terminating.get(port);
+        if (!pending)
+            return '';
+        if (pending.forcing)
+            return 'forcing';
+        return Date.now() - pending.at >= FORCE_DELAY_MS ? 'forceable' : 'pending';
+    }
+
+    _clearPendingTimer(port) {
+        const id = this._pendingTimers.get(port);
+        if (id) {
+            GLib.source_remove(id);
+            this._pendingTimers.delete(port);
+        }
+    }
+
+    _clearTerminating() {
+        for (const port of [...this._pendingTimers.keys()])
+            this._clearPendingTimer(port);
+        this._terminating.clear();
+    }
+
     _pruneTerminating(ports) {
         const byPort = new Map(ports.map(entry => [entry.port, entry]));
         for (const [port, pending] of [...this._terminating.entries()]) {
             const entry = byPort.get(port);
             if (!entry) {
+                this._clearPendingTimer(port);
                 this._terminating.delete(port);
                 continue;
             }
             const currentPids = new Set(entry.pids.map(info => info.pid));
-            if (!pending.pids.some(pid => currentPids.has(pid)))
+            if (!pending.pids.some(pid => currentPids.has(pid))) {
+                this._clearPendingTimer(port);
                 this._terminating.delete(port);
+            }
         }
+    }
+
+    _signature(state, visible) {
+        return JSON.stringify({
+            available: Boolean(state.available),
+            count: state.count ?? 0,
+            devCount: state.devCount ?? 0,
+            showDevOnly: this._showDevOnly,
+            rows: visible.map(entry => [
+                entry.port,
+                entry.service,
+                entry.web,
+                entry.bind,
+                entry.docker
+                    ? [entry.docker.id, entry.docker.name, entry.docker.project]
+                    : null,
+                entry.pids.map(info => [info.pid, info.name, info.protected]),
+                entry.killablePids,
+                entry.locked,
+                entry.dev,
+                this._stoppingPorts.has(entry.port),
+                this._pendingPhase(entry.port),
+            ]),
+        });
     }
 
     _render(state) {
         if (this._destroyed)
             return;
-        this._clear();
 
         const ports = state.ports ?? [];
         this._pruneTerminating(ports);
+
+        const visible = this._showDevOnly
+            ? ports.filter(entry => entry.dev)
+            : ports;
+
+        const signature = this._signature(state, visible);
+        if (signature === this._lastSignature && !this._pendingScrollReset)
+            return;
+        this._lastSignature = signature;
+
+        const savedScroll = this._pendingScrollReset
+            ? 0
+            : (this._scroll?.vadjustment?.value ?? 0);
+        this._pendingScrollReset = false;
+
+        this._clear();
 
         const header = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -148,10 +226,6 @@ export class PortPopup {
 
         this._content.add_child(this._makeControls(state));
 
-        const visible = this._showDevOnly
-            ? ports.filter(entry => entry.dev)
-            : ports;
-
         const rowsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-ports-rows',
@@ -163,7 +237,7 @@ export class PortPopup {
                     ? 'No hay puertos de desarrollo en escucha. Cambia a «Todos».'
                     : 'No hay puertos en escucha.',
                 style_class: 'rincon-ports-empty',
-                width: 396,
+                width: 356,
             }));
         } else {
             for (const entry of visible)
@@ -178,7 +252,24 @@ export class PortPopup {
             height: Math.min(contentHeight, MAX_LIST_HEIGHT),
             child: rowsBox,
         });
+        this._scroll = scroll;
         this._content.add_child(scroll);
+        this._restoreScroll(scroll, savedScroll);
+    }
+
+    _restoreScroll(scroll, value) {
+        if (value <= 0)
+            return;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            if (this._destroyed || this._scroll !== scroll || !this._menu?.isOpen)
+                return GLib.SOURCE_REMOVE;
+            const adjustment = scroll.vadjustment;
+            if (adjustment) {
+                const max = Math.max(0, adjustment.upper - adjustment.page_size);
+                adjustment.value = Math.min(value, max);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _makeControls(state) {
@@ -231,6 +322,7 @@ export class PortPopup {
         if (this._showDevOnly === showDevOnly)
             return;
         this._showDevOnly = showDevOnly;
+        this._pendingScrollReset = true;
         this._render(this._monitor.state);
     }
 
@@ -313,14 +405,24 @@ export class PortPopup {
                     'media-playback-stop-symbolic'));
             }
         } else if (entry.killablePids.length) {
-            const pending = this._terminating.get(entry.port);
-            const forceable = pending &&
-                Date.now() - pending.at >= FORCE_DELAY_MS;
-            actions.add_child(this._makeActionButton(
-                forceable ? 'Forzar' : 'Matar',
-                'rincon-ports-danger',
-                () => this._kill(entry, forceable ? 'KILL' : 'TERM'),
-                'process-stop-symbolic'));
+            const phase = this._pendingPhase(entry.port);
+            if (phase === 'forceable') {
+                actions.add_child(this._makeActionButton(
+                    'Forzar', 'rincon-ports-danger',
+                    () => this._kill(entry, 'KILL'),
+                    'process-stop-symbolic'));
+            } else if (phase === 'pending' || phase === 'forcing') {
+                actions.add_child(new St.Label({
+                    text: phase === 'forcing' ? 'Forzando…' : 'Matando…',
+                    style_class: 'rincon-ports-busy',
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+            } else {
+                actions.add_child(this._makeActionButton(
+                    'Matar', 'rincon-ports-danger',
+                    () => this._kill(entry, 'TERM'),
+                    'process-stop-symbolic'));
+            }
         } else {
             actions.add_child(new St.Label({
                 text: entry.locked ? 'requiere root' : 'protegido',
@@ -372,7 +474,41 @@ export class PortPopup {
         const pids = entry.killablePids ?? [];
         if (!pids.length)
             return;
-        this._terminating.set(entry.port, {pids, at: Date.now()});
+        const port = entry.port;
+        const existing = this._terminating.get(port);
+        const forcing = signal === 'KILL';
+        if (existing) {
+            if (existing.forcing || !forcing)
+                return;
+            if (Date.now() - existing.at < FORCE_DELAY_MS)
+                return;
+        }
+
+        this._terminating.set(port, {pids, at: Date.now(), forcing});
+        this._clearPendingTimer(port);
+
+        if (!forcing) {
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FORCE_DELAY_MS, () => {
+                this._pendingTimers.delete(port);
+                if (!this._destroyed && this._menu?.isOpen)
+                    this._render(this._monitor.state);
+                return GLib.SOURCE_REMOVE;
+            });
+            this._pendingTimers.set(port, id);
+        } else {
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FORCE_RETRY_MS, () => {
+                this._pendingTimers.delete(port);
+                if (!this._destroyed && this._terminating.get(port)?.forcing) {
+                    this._terminating.delete(port);
+                    if (this._menu?.isOpen)
+                        this._render(this._monitor.state);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+            this._pendingTimers.set(port, id);
+        }
+
+        this._render(this._monitor.state);
         this._monitor?.killPids(pids, signal);
     }
 
@@ -397,8 +533,9 @@ export class PortPopup {
         if (this._destroyed)
             return;
         this._destroyed = true;
-        this._terminating.clear();
+        this._clearTerminating();
         this._stoppingPorts.clear();
+        this._scroll = null;
 
         if (this._menu) {
             this._manager?.removeMenu(this._menu);

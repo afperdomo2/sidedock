@@ -12,7 +12,7 @@ import {formatBytes} from './docker.js';
 const ROW_HEIGHT = 56;
 const GROUP_HEIGHT = 24;
 const MAX_LIST_HEIGHT = 302;
-const INFO_WIDTH = 230;
+const INFO_WIDTH = 196;
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
 
 function ellipsize(label) {
@@ -51,6 +51,14 @@ export class DockerPopup {
         this._destroyed = false;
         this._showAll = false;
         this._grouped = true;
+        this._lastSignature = null;
+        this._structureSignature = null;
+        this._pendingScrollReset = false;
+        this._scroll = null;
+        this._state = null;
+        this._containers = [];
+        this._byId = new Map();
+        this._valueUpdates = [];
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
         this._menu.box.add_style_class_name('rincon-docker-menu');
@@ -71,8 +79,16 @@ export class DockerPopup {
             if (this._destroyed)
                 return;
             if (open) {
+                this._lastSignature = null;
+                this._structureSignature = null;
+                this._pendingScrollReset = true;
                 this._render(this._monitor.state);
                 this._onOpen?.();
+            } else {
+                this._lastSignature = null;
+                this._structureSignature = null;
+                this._scroll = null;
+                this._valueUpdates = [];
             }
         });
     }
@@ -95,6 +111,41 @@ export class DockerPopup {
 
     _clear() {
         this._content.destroy_all_children();
+        this._scroll = null;
+        this._valueUpdates = [];
+    }
+
+    _summaryText() {
+        const state = this._state;
+        return `${state.activeCount} activos de ${state.totalCount} · ` +
+            `${formatBytes(state.memoryBytes)} RAM · ${formatBytes(state.diskBytes)} en disco`;
+    }
+
+    _statusText(container) {
+        let text = container.statusEs || container.status || container.state || '';
+        if (container.running && container.memoryBytes > 0)
+            text += ` · ${formatBytes(container.memoryBytes)}`;
+        return text;
+    }
+
+    _structureSignatureFor(state, containers) {
+        return JSON.stringify({
+            available: Boolean(state.available),
+            showAll: this._showAll,
+            grouped: this._grouped,
+            containers: containers.map(container => [
+                container.id,
+                container.running,
+                container.composeProject,
+                container.image,
+                container.statusTone,
+            ]),
+        });
+    }
+
+    _applyValues() {
+        for (const update of this._valueUpdates)
+            update();
     }
 
     _makeIcon(iconName, size, styleClass) {
@@ -106,9 +157,61 @@ export class DockerPopup {
         });
     }
 
+    _signature(state, containers) {
+        const disk = state.disk ?? {};
+        return JSON.stringify({
+            available: Boolean(state.available),
+            showAll: this._showAll,
+            grouped: this._grouped,
+            activeCount: state.activeCount ?? 0,
+            totalCount: state.totalCount ?? 0,
+            memoryBytes: state.memoryBytes ?? 0,
+            diskBytes: state.diskBytes ?? 0,
+            disk: [disk.images, disk.containers, disk.volumes, disk.buildCache],
+            containers: containers.map(container => [
+                container.id,
+                container.name,
+                container.image,
+                container.statusEs,
+                container.statusTone,
+                container.running,
+                container.memoryBytes,
+                container.composeProject,
+            ]),
+        });
+    }
+
     _render(state) {
         if (this._destroyed)
             return;
+
+        const allContainers = state.containers ?? [];
+        const containers = this._showAll
+            ? allContainers
+            : allContainers.filter(container => container.running);
+
+        const signature = this._signature(state, containers);
+        if (signature === this._lastSignature && !this._pendingScrollReset)
+            return;
+
+        this._state = state;
+        this._containers = containers;
+        this._byId = new Map(containers.map(container => [container.id, container]));
+
+        const structure = this._structureSignatureFor(state, containers);
+        if (!this._pendingScrollReset && structure === this._structureSignature) {
+            this._lastSignature = signature;
+            this._applyValues();
+            return;
+        }
+        this._lastSignature = signature;
+        this._structureSignature = structure;
+
+        const savedScroll = this._pendingScrollReset
+            ? 0
+            : (this._scroll?.vadjustment?.value ?? 0);
+        this._pendingScrollReset = false;
+
         this._clear();
 
         const header = new St.BoxLayout({
@@ -137,34 +240,31 @@ export class DockerPopup {
             return;
         }
 
-        const summaryText = `${state.activeCount} activos de ${state.totalCount} · ` +
-            `${formatBytes(state.memoryBytes)} RAM · ${formatBytes(state.diskBytes)} en disco`;
-        header.add_child(new St.Label({
-            text: summaryText,
+        const summaryLabel = new St.Label({
+            text: this._summaryText(),
             style_class: 'rincon-docker-summary',
-        }));
+        });
+        header.add_child(summaryLabel);
+        this._valueUpdates.push(() => {
+            summaryLabel.text = this._summaryText();
+        });
 
-        const disk = state.disk ?? {};
         const diskGrid = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-docker-disk-grid',
         });
         const diskRow1 = new St.BoxLayout({style_class: 'rincon-docker-disk-row'});
         const diskRow2 = new St.BoxLayout({style_class: 'rincon-docker-disk-row'});
-        diskRow1.add_child(this._makeDiskStat('folder-symbolic', 'Imágenes', formatBytes(disk.images)));
-        diskRow1.add_child(this._makeDiskStat('package-x-generic-symbolic', 'Contenedores', formatBytes(disk.containers)));
-        diskRow2.add_child(this._makeDiskStat('drive-harddisk-symbolic', 'Volúmenes', formatBytes(disk.volumes)));
-        diskRow2.add_child(this._makeDiskStat('emblem-system-symbolic', 'Caché de build', formatBytes(disk.buildCache)));
+        diskRow1.add_child(this._makeDiskStat('folder-symbolic', 'Imágenes', 'images'));
+        diskRow1.add_child(this._makeDiskStat('package-x-generic-symbolic', 'Contenedores', 'containers'));
+        diskRow2.add_child(this._makeDiskStat('drive-harddisk-symbolic', 'Volúmenes', 'volumes'));
+        diskRow2.add_child(this._makeDiskStat('emblem-system-symbolic', 'Caché de build', 'buildCache'));
         diskGrid.add_child(diskRow1);
         diskGrid.add_child(diskRow2);
         header.add_child(diskGrid);
 
         this._content.add_child(header);
         this._content.add_child(this._makeControls(state));
-
-        const containers = this._showAll
-            ? state.containers
-            : state.containers.filter(container => container.running);
 
         const rowsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -233,10 +333,27 @@ export class DockerPopup {
             height: scrollHeight,
             child: rowsBox,
         });
+        this._scroll = scroll;
         this._content.add_child(scroll);
+        this._restoreScroll(scroll, savedScroll);
     }
 
-    _makeDiskStat(iconName, labelText, valueText) {
+    _restoreScroll(scroll, value) {
+        if (value <= 0)
+            return;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            if (this._destroyed || this._scroll !== scroll || !this._menu?.isOpen)
+                return GLib.SOURCE_REMOVE;
+            const adjustment = scroll.vadjustment;
+            if (adjustment) {
+                const max = Math.max(0, adjustment.upper - adjustment.page_size);
+                adjustment.value = Math.min(value, max);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _makeDiskStat(iconName, labelText, valueKey) {
         const box = new St.BoxLayout({
             style_class: 'rincon-docker-disk-item',
             width: 176,
@@ -252,11 +369,15 @@ export class DockerPopup {
             text: labelText,
             style_class: 'rincon-docker-disk-label',
         }));
-        text.add_child(new St.Label({
-            text: valueText,
+        const valueLabel = new St.Label({
+            text: formatBytes((this._state?.disk ?? {})[valueKey] ?? 0),
             style_class: 'rincon-docker-disk-value',
-        }));
+        });
+        text.add_child(valueLabel);
         box.add_child(text);
+        this._valueUpdates.push(() => {
+            valueLabel.text = formatBytes((this._state?.disk ?? {})[valueKey] ?? 0);
+        });
         return box;
     }
 
@@ -270,17 +391,47 @@ export class DockerPopup {
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        filters.add_child(this._makeFilterButton(
+        const activeFilter = this._makeFilterButton(
             `Activos (${state.activeCount})`, !this._showAll,
-            () => this._setShowAll(false)));
-        const total = state.totalCount;
-        filters.add_child(this._makeFilterButton(
-            `Todos (${total})`, this._showAll,
-            () => this._setShowAll(true)));
-        filters.add_child(this._makeFilterButton(
-            'Agrupar', this._grouped,
-            () => this._setGrouped(!this._grouped)));
+            () => this._setShowAll(false));
+        const allFilter = this._makeFilterButton(
+            `Todos (${state.totalCount})`, this._showAll,
+            () => this._setShowAll(true));
+        filters.add_child(activeFilter);
+        filters.add_child(allFilter);
         controls.add_child(filters);
+        this._valueUpdates.push(() => {
+            activeFilter.label = `Activos (${this._state?.activeCount ?? 0})`;
+            allFilter.label = `Todos (${this._state?.totalCount ?? 0})`;
+        });
+
+        const groupContent = new St.BoxLayout({
+            style_class: 'rincon-action-content',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        groupContent.add_child(this._makeIcon(
+            'view-list-symbolic', 13,
+            this._grouped
+                ? 'rincon-docker-toggle-icon rincon-docker-toggle-icon-active'
+                : 'rincon-docker-toggle-icon'));
+        groupContent.add_child(new St.Label({
+            text: 'Agrupar',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const groupToggle = new St.Button({
+            style_class: this._grouped
+                ? 'rincon-docker-toggle rincon-docker-toggle-active'
+                : 'rincon-docker-toggle',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: this._grouped
+                ? 'Dejar de agrupar por proyecto'
+                : 'Agrupar por proyecto',
+            child: groupContent,
+        });
+        groupToggle.connect('clicked', () => this._setGrouped(!this._grouped));
+        controls.add_child(groupToggle);
 
         const refresh = new St.Button({
             style_class: 'rincon-docker-refresh',
@@ -313,6 +464,7 @@ export class DockerPopup {
         if (this._showAll === showAll)
             return;
         this._showAll = showAll;
+        this._pendingScrollReset = true;
         this._render(this._monitor.state);
     }
 
@@ -320,6 +472,7 @@ export class DockerPopup {
         if (this._grouped === grouped)
             return;
         this._grouped = grouped;
+        this._pendingScrollReset = true;
         this._render(this._monitor.state);
     }
 
@@ -369,16 +522,19 @@ export class DockerPopup {
         ellipsize(name);
         info.add_child(name);
 
-        let statusText = container.statusEs || container.status || container.state;
-        if (container.running && container.memoryBytes > 0)
-            statusText += ` · ${formatBytes(container.memoryBytes)}`;
         const status = new St.Label({
-            text: statusText,
+            text: this._statusText(container),
             style_class: `rincon-docker-status rincon-docker-status-${tone}`,
             x_expand: true,
         });
         ellipsize(status);
         info.add_child(status);
+        const containerId = container.id;
+        this._valueUpdates.push(() => {
+            const current = this._byId.get(containerId);
+            if (current)
+                status.text = this._statusText(current);
+        });
 
         if (container.image) {
             const image = new St.Label({
@@ -441,6 +597,11 @@ export class DockerPopup {
         if (this._destroyed)
             return;
         this._destroyed = true;
+        this._scroll = null;
+        this._valueUpdates = [];
+        this._byId = new Map();
+        this._state = null;
+        this._containers = [];
 
         if (this._menu) {
             this._manager?.removeMenu(this._menu);

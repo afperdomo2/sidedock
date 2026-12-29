@@ -199,45 +199,53 @@ las estadísticas apiladas, Puertos, Docker y el clima.
   arrastrable; los puntos de las barras de volumen y progreso crecen al pasar el
   cursor para mejorar la precisión. La rueda del ratón sobre el bloque sube o
   baja el volumen en pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
-- **CPU, RAM y SWAP**: se muestran en tres filas con icono y mini-barra de
-  progreso. Se actualizan cada 2 segundos leyendo `/proc/stat` y
+- **CPU, RAM y SWAP**: se muestran en tres filas con icono, porcentaje y
+  mini-barra de progreso. Se actualizan cada 2 segundos leyendo `/proc/stat` y
   `/proc/meminfo` de forma asíncrona. La CPU es el porcentaje de uso desde la
   lectura anterior, la RAM es la memoria usada (`MemTotal - MemAvailable`) y la
   SWAP es la swap usada (`SwapTotal - SwapFree`). Al pasar el cursor sobre un
   indicador aparece un tooltip con el detalle exacto (usado, total, porcentaje y
   libre o núcleos); al hacer clic se abre el panel **Consumos del sistema** con
-  tarjetas detalladas y barras grandes, que incluye además el disco (usado,
-  total y libre del sistema de archivos raíz) con icono de disco duro.
+  tarjetas 2×2 (CPU, Disco, RAM y SWAP) que muestran porcentaje, barra grande y
+  valores usados/libres, sin reconstruirse en cada actualización.
 - **Puertos**: muestra el icono de red junto a `Puertos` y el número de puertos
-  TCP en escucha (`ninguno`, `3 en uso`). Al hacer clic se abre un panel con
-  resumen, filtro **Todos/Dev** y lista de puertos con su servicio conocido
-  (Vite, Next.js, PostgreSQL, Redis…), proceso/PID o contenedor Docker, y la
-  dirección de escucha (`local`, `todas` o IP concreta). Cada fila permite
-  **Abrir** en el navegador los servicios web, **Matar** procesos propios
-  (`SIGTERM`; si tras una breve espera sigue vivo el botón cambia a **Forzar** para
+  de desarrollo en escucha (`ninguno`, `2 dev`); el total de puertos TCP queda
+  en el panel. Al hacer clic se abre un panel con resumen, filtro **Todos/Dev**
+  y lista de puertos con su servicio conocido (Vite, Next.js, PostgreSQL,
+  Redis…), proceso/PID o contenedor Docker, y la dirección de escucha (`local`,
+  `todas` o IP concreta). Cada fila permite **Abrir** en el navegador los
+  servicios web, **Matar** procesos propios (`SIGTERM`; mientras tanto muestra
+  `Matando…` y tras una breve espera el botón cambia a **Forzar** para
   `SIGKILL`) o **Detener** el contenedor que publica el puerto. Los procesos de
   otros usuarios o del sistema aparecen como `requiere root` o `protegido`, y
   los procesos críticos de GNOME/GNOME Shell nunca se pueden matar. Lee `ss
-  -ltnpH` de forma asíncrona cada 5 segundos y refresca al abrir el panel.
-- **Docker**: muestra el logotipo nuevo junto al texto `Docker`, indicadores
-  luminosos con el número de contenedores encendidos (`activos`, hasta 8 luces
-  y `+N`), y debajo la RAM usada y el espacio total en disco. Al hacer clic se
-  abre un panel oscuro con el desglose de imágenes, contenedores, volúmenes y
-  caché de build (con iconos); la lista abre filtrada en **Activos** y permite
-  cambiar a **Todos**. Cada contenedor muestra un icono de estado, nombre,
-  imagen, estado y tiempo en español (los detenidos en rojo) y botones
-  **Detener**, **Iniciar** o **Reiniciar**. Habla con la API de Docker por el
-  socket Unix `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando
-  `docker`; si Docker no está disponible muestra `Sin conexión` sin errores.
-- **Clima**: muestra icono a color, temperatura, condición abreviada y
-  municipio/departamento en un ancho reducido (el texto se recorta si es más
-  largo). Obtiene la ubicación aproximada por IP (cacheada 12 h en
+  -ltnpH` de forma asíncrona cada 5 segundos y refresca al abrir el panel,
+  conservando la posición del scroll si la lista no cambia.
+- **Docker**: muestra el logotipo junto al texto `Docker` y una segunda línea
+  con un punto de estado, el número de contenedores encendidos (`1 activo`,
+  `2 activos`…) y la RAM usada. Al hacer clic se abre un panel oscuro con el
+  desglose de imágenes, contenedores, volúmenes y caché de build (con iconos) y
+  el espacio total en disco; la lista abre filtrada en **Activos**, permite
+  cambiar a **Todos** y tiene un interruptor aparte para agrupar por proyecto
+  de Compose. Cada contenedor muestra un icono de estado, nombre, imagen,
+  estado y tiempo en español (los detenidos en rojo) y botones **Detener**,
+  **Iniciar** o **Reiniciar**. Habla con la API de Docker por el socket Unix
+  `/var/run/docker.sock` de forma asíncrona, sin lanzar el comando `docker`; si
+  Docker no está disponible muestra `Sin conexión` sin errores.
+- **Clima**: muestra icono a color, temperatura y condición en la primera línea
+  y municipio/departamento en la segunda (el texto se recorta si es más largo).
+  Obtiene la ubicación aproximada por IP (cacheada 12 h en
   `~/.cache/rincon/weather-location.json`) o usa la ubicación elegida a mano, y
   consulta Open-Meteo cada 10 minutos mediante Soup, sin API key ni dependencias
-  externas. Al hacer clic se abre un buscador de municipios (geocodificación de
-  Open-Meteo) que guarda la selección (municipio y departamento) en GSettings y
-  permite volver a la ubicación automática por IP. Si no hay red conserva la última lectura y, si
+  externas. Al hacer clic se abre un panel con el clima actual (temperatura,
+  condición, sensación térmica, humedad y viento) y un buscador de municipios
+  (geocodificación de Open-Meteo) que guarda la selección (municipio y
+  departamento) en GSettings y permite volver a la ubicación automática por IP
+  indicando cuál está activa. Si no hay red conserva la última lectura y, si
   aún no tiene datos, muestra `--°` y `Clima --`.
+- Los paneles de Puertos, Docker y Consumos se actualizan en vivo sin saltar al
+  inicio de la lista ni parpadear; el texto secundario usa un tamaño mínimo de
+  10 px y mayor contraste.
 - El puntero del ratón cambia a mano abierta (`grab`) sobre el asa y a mano
   agarrada (`grabbing`) mientras se arrastra; el icono `⠿` del asa no cambia.
 - La barra no se sale del monitor y puede arrastrarse encima del dock (se limita

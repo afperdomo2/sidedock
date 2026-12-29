@@ -36,8 +36,8 @@ const PROGRESS_TRACK_HEIGHT = 14;
 const VOLUME_TRACK_WIDTH = 36;
 const VOLUME_TRACK_HEIGHT = 16;
 const SEEK_THROTTLE_MS = 100;
-const DOCKER_MAX_DOTS = 8;
-const DOCKER_PULSE_INTERVAL_MS = 650;
+const WEATHER_DESC_WIDTH = 68;
+const WEATHER_CITY_WIDTH = 96;
 
 function localIconFile(iconFile) {
     return Gio.File.new_for_path(
@@ -102,10 +102,6 @@ export class RinconBar {
         this._volume = 0;
         this._volumeMuted = false;
         this._volumeAvailable = false;
-
-        this._dockerDots = [];
-        this._dockerPulseTimerId = 0;
-        this._dockerPulseOn = true;
 
         this.actor = new St.BoxLayout({
             name: 'rinconBar',
@@ -339,12 +335,6 @@ export class RinconBar {
         });
         Main.uiGroup.add_child(this._statsTooltip);
 
-        this.actor.add_child(new St.Label({
-            text: '\u2502',
-            style_class: 'rincon-separator',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-
         const portsChip = new St.BoxLayout({
             style_class: 'rincon-ports-bar-chip',
             y_align: Clutter.ActorAlign.CENTER,
@@ -386,12 +376,6 @@ export class RinconBar {
         });
         this.actor.add_child(this._portsButton);
 
-        this.actor.add_child(new St.Label({
-            text: '\u2502',
-            style_class: 'rincon-separator',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-
         const dockerChip = new St.BoxLayout({
             style_class: 'rincon-docker-chip',
             y_align: Clutter.ActorAlign.CENTER,
@@ -416,8 +400,10 @@ export class RinconBar {
             style_class: 'rincon-docker-status-row',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._dockerDotsBox = new St.BoxLayout({
-            style_class: 'rincon-docker-dots',
+        this._dockerDot = new St.Bin({
+            style_class: 'rincon-docker-dot rincon-docker-dot-off',
+            width: 6,
+            height: 6,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._dockerCountLabel = new St.Label({
@@ -425,15 +411,16 @@ export class RinconBar {
             style_class: 'rincon-docker-count',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._dockerStatusRow.add_child(this._dockerDotsBox);
-        this._dockerStatusRow.add_child(this._dockerCountLabel);
         this._dockerSubLabel = new St.Label({
-            text: 'No disponible',
+            text: '',
             style_class: 'rincon-docker-sub',
+            y_align: Clutter.ActorAlign.CENTER,
         });
+        this._dockerStatusRow.add_child(this._dockerDot);
+        this._dockerStatusRow.add_child(this._dockerCountLabel);
+        this._dockerStatusRow.add_child(this._dockerSubLabel);
         dockerTextBox.add_child(dockerTitleRow);
         dockerTextBox.add_child(this._dockerStatusRow);
-        dockerTextBox.add_child(this._dockerSubLabel);
         dockerChip.add_child(dockerTextBox);
         this._dockerButton = new St.Button({
             style_class: 'rincon-button rincon-docker-button',
@@ -444,12 +431,6 @@ export class RinconBar {
             child: dockerChip,
         });
         this.actor.add_child(this._dockerButton);
-
-        this.actor.add_child(new St.Label({
-            text: '\u2502',
-            style_class: 'rincon-separator',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
 
         this._weatherBox = new St.BoxLayout({
             style_class: 'rincon-weather',
@@ -463,26 +444,33 @@ export class RinconBar {
             style_class: 'rincon-weather-text',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        const weatherCurrentRow = new St.BoxLayout({
+            style_class: 'rincon-weather-temp-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._weatherTemp = new St.Label({
             text: '--°',
             style_class: 'rincon-weather-temp',
+            y_align: Clutter.ActorAlign.CENTER,
         });
         this._weatherDesc = new St.Label({
             text: 'Clima --',
             style_class: 'rincon-weather-desc',
-            width: 68,
+            width: WEATHER_DESC_WIDTH,
+            y_align: Clutter.ActorAlign.CENTER,
         });
         this._weatherCity = new St.Label({
             text: '',
             style_class: 'rincon-weather-city',
-            width: 68,
+            width: WEATHER_CITY_WIDTH,
         });
         for (const label of [this._weatherDesc, this._weatherCity]) {
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             label.clutter_text.line_wrap = false;
         }
-        weatherText.add_child(this._weatherTemp);
-        weatherText.add_child(this._weatherDesc);
+        weatherCurrentRow.add_child(this._weatherTemp);
+        weatherCurrentRow.add_child(this._weatherDesc);
+        weatherText.add_child(weatherCurrentRow);
         weatherText.add_child(this._weatherCity);
         this._weatherBox.add_child(weatherText);
         this._weatherButton = new St.Button({
@@ -520,10 +508,6 @@ export class RinconBar {
             if (this._equalizerTimerId) {
                 GLib.source_remove(this._equalizerTimerId);
                 this._equalizerTimerId = 0;
-            }
-            if (this._dockerPulseTimerId) {
-                GLib.source_remove(this._dockerPulseTimerId);
-                this._dockerPulseTimerId = 0;
             }
             if (this._seekTimerId) {
                 GLib.source_remove(this._seekTimerId);
@@ -1071,11 +1055,15 @@ export class RinconBar {
         this._cpuChip.percent = state.cpuPercent ?? 0;
         this._cpuChip.bar.queue_repaint();
 
-        this._ramChip.value.text = state.memoryText;
+        this._ramChip.value.text = state.memoryTotal > 0
+            ? `${Math.round(state.memoryPercent ?? 0)}%`
+            : '--';
         this._ramChip.percent = state.memoryPercent ?? 0;
         this._ramChip.bar.queue_repaint();
 
-        this._swapChip.value.text = state.swapText;
+        this._swapChip.value.text = state.swapTotal > 0
+            ? `${Math.round(state.swapPercent ?? 0)}%`
+            : '--';
         this._swapChip.percent = state.swapPercent ?? 0;
         this._swapChip.bar.queue_repaint();
 
@@ -1090,97 +1078,34 @@ export class RinconBar {
         this._statsPopup?.setState(state);
     }
 
-    _rebuildDockerDots(activeCount) {
-        if (!this._dockerDotsBox)
-            return;
-        this._dockerDotsBox.destroy_all_children();
-        this._dockerDots = [];
-
-        const visible = Math.min(activeCount, DOCKER_MAX_DOTS);
-        for (let i = 0; i < visible; i++) {
-            const dot = new St.Bin({
-                style_class: 'rincon-docker-dot',
-                width: 6,
-                height: 6,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            this._dockerDotsBox.add_child(dot);
-            this._dockerDots.push(dot);
-        }
-        if (visible === 0) {
-            const off = new St.Bin({
-                style_class: 'rincon-docker-dot rincon-docker-dot-off',
-                width: 6,
-                height: 6,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            this._dockerDotsBox.add_child(off);
-            this._dockerDots.push(off);
-        }
-        if (activeCount > DOCKER_MAX_DOTS) {
-            this._dockerDotsBox.add_child(new St.Label({
-                text: `+${activeCount - DOCKER_MAX_DOTS}`,
-                style_class: 'rincon-docker-dot-more',
-                y_align: Clutter.ActorAlign.CENTER,
-            }));
-        }
-
-        this._updateDockerPulse(activeCount);
-    }
-
-    _updateDockerPulse(activeCount) {
-        if (activeCount > 0 && !this._dockerPulseTimerId) {
-            this._dockerPulseOn = true;
-            this._dockerPulseTimerId = GLib.timeout_add(
-                GLib.PRIORITY_DEFAULT, DOCKER_PULSE_INTERVAL_MS,
-                () => {
-                    if (this._destroyed || this._actorDisposed) {
-                        this._dockerPulseTimerId = 0;
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    if (this._dragging)
-                        return GLib.SOURCE_CONTINUE;
-                    this._dockerPulseOn = !this._dockerPulseOn;
-                    this._dockerDots.forEach((dot, index) => {
-                        const lit = (index % 2 === 0) === this._dockerPulseOn;
-                        dot.opacity = lit ? 255 : 140;
-                    });
-                    return GLib.SOURCE_CONTINUE;
-                });
-        } else if (activeCount === 0 && this._dockerPulseTimerId) {
-            GLib.source_remove(this._dockerPulseTimerId);
-            this._dockerPulseTimerId = 0;
-        }
-        this._dockerDots.forEach((dot, index) => {
-            const lit = (index % 2 === 0) === this._dockerPulseOn;
-            dot.opacity = activeCount > 0 && lit ? 255 : 160;
-        });
-    }
-
     _updateDockerState(state) {
         if (this._destroyed || this._actorDisposed || !this._dockerTitleLabel ||
             !this._dockerSubLabel || !this._dockerButton ||
-            !this._dockerDotsBox || !this._dockerCountLabel)
+            !this._dockerDot || !this._dockerCountLabel)
             return;
 
         this._dockerTitleLabel.text = 'Docker';
         if (state.available) {
             const count = state.activeCount;
             this._dockerCountLabel.text = count === 1 ? '1 activo' : `${count} activos`;
-            this._dockerCountLabel.add_style_class_name('rincon-docker-count-active');
-            if (count === 0)
+            if (count > 0)
+                this._dockerCountLabel.add_style_class_name('rincon-docker-count-active');
+            else
                 this._dockerCountLabel.remove_style_class_name('rincon-docker-count-active');
-            this._dockerSubLabel.text = `${formatBytes(state.memoryBytes)} · ` +
-                `${formatBytes(state.diskBytes)}`;
+            this._dockerDot.style_class = count > 0
+                ? 'rincon-docker-dot'
+                : 'rincon-docker-dot rincon-docker-dot-off';
+            this._dockerSubLabel.text = count > 0
+                ? `· ${formatBytes(state.memoryBytes)}`
+                : '';
             this._dockerButton.accessible_name = `Docker: ${count} contenedores activos, ` +
                 `${formatBytes(state.memoryBytes)} de RAM, ${formatBytes(state.diskBytes)} en disco`;
-            this._rebuildDockerDots(count);
         } else {
             this._dockerCountLabel.text = 'Sin conexión';
             this._dockerCountLabel.remove_style_class_name('rincon-docker-count-active');
-            this._dockerSubLabel.text = 'No disponible';
+            this._dockerDot.style_class = 'rincon-docker-dot rincon-docker-dot-off';
+            this._dockerSubLabel.text = '';
             this._dockerButton.accessible_name = 'Docker no disponible';
-            this._rebuildDockerDots(0);
         }
         this._dockerPopup?.setState(state);
     }
@@ -1196,15 +1121,16 @@ export class RinconBar {
             this._portsButton.accessible_name = 'Puertos en uso no disponible';
         } else {
             const count = state.count ?? 0;
+            const devCount = state.devCount ?? 0;
             this._portsCountLabel.text = count === 0
                 ? 'ninguno'
-                : count === 1 ? '1 en uso' : `${count} en uso`;
-            if (count > 0) {
+                : devCount === 0
+                    ? 'sin dev'
+                    : devCount === 1 ? '1 dev' : `${devCount} dev`;
+            if (devCount > 0)
                 this._portsCountLabel.add_style_class_name('rincon-ports-bar-count-active');
-            } else {
-                this._portsCountLabel.remove_style_class_name(
-                    'rincon-ports-bar-count-active');
-            }
+            else
+                this._portsCountLabel.remove_style_class_name('rincon-ports-bar-count-active');
             const summary = state.ports.slice(0, 4)
                 .map(entry => entry.service
                     ? `${entry.port} ${entry.service}`
@@ -1212,7 +1138,8 @@ export class RinconBar {
                 .join(', ');
             this._portsButton.accessible_name = count === 0
                 ? 'Puertos en uso: ninguno'
-                : `Puertos en uso: ${count}${summary ? `. ${summary}` : ''}. Clic para ver`;
+                : `Puertos en uso: ${count} en escucha, ${devCount} de desarrollo` +
+                    `${summary ? `. ${summary}` : ''}. Clic para ver`;
         }
         this._portsPopup?.setState(state);
     }
@@ -1230,6 +1157,7 @@ export class RinconBar {
                 file: localIconFile('weather/cloudy.svg'),
             });
             this._weatherButton.accessible_name = 'Clima no disponible. Clic para elegir ubicación';
+            this._weatherPopup?.setState(state);
             return;
         }
 
@@ -1240,7 +1168,8 @@ export class RinconBar {
             file: localIconFile(`weather/${state.iconFile || 'cloudy.svg'}`),
         });
         this._weatherButton.accessible_name = `Clima: ${Math.round(state.temperature)} grados, ` +
-            `${state.description} en ${state.city}. Clic para cambiar ubicación`;
+            `${state.description} en ${state.city}. Clic para ver detalles y cambiar ubicación`;
+        this._weatherPopup?.setState(state);
     }
 
     _updateCursor() {
@@ -1530,10 +1459,6 @@ export class RinconBar {
         this._portsButton = null;
         this._portsCountLabel = null;
 
-        if (this._dockerPulseTimerId) {
-            GLib.source_remove(this._dockerPulseTimerId);
-            this._dockerPulseTimerId = 0;
-        }
         if (this._dockerMonitor) {
             this._dockerMonitor.destroy();
             this._dockerMonitor = null;
@@ -1546,9 +1471,8 @@ export class RinconBar {
         this._dockerTitleLabel = null;
         this._dockerSubLabel = null;
         this._dockerStatusRow = null;
-        this._dockerDotsBox = null;
+        this._dockerDot = null;
         this._dockerCountLabel = null;
-        this._dockerDots = [];
 
         if (this._weatherPopup) {
             this._weatherPopup.destroy();

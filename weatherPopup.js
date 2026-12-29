@@ -33,8 +33,9 @@ function localIcon(iconFile, size, styleClass) {
 }
 
 /**
- * Popup for choosing the weather location: searches Open-Meteo's geocoding
- * API and stores the selected coordinates in GSettings.
+ * Popup for the weather block: shows current conditions and lets the user
+ * search a municipality with Open-Meteo's geocoding API and store the selected
+ * coordinates in GSettings, or switch back to automatic IP location.
  */
 export class WeatherPopup {
     constructor(sourceActor, settings, monitor) {
@@ -67,26 +68,56 @@ export class WeatherPopup {
             style_class: 'rincon-weather-header',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._currentIcon = localIcon('weather/cloudy.svg', 28, 'rincon-weather-popup-icon');
+        this._currentIcon = localIcon('weather/cloudy.svg', 34, 'rincon-weather-popup-icon');
         header.add_child(this._currentIcon);
         const headerText = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-weather-header-text',
+            x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        headerText.add_child(new St.Label({
-            text: 'Ubicación del clima',
-            style_class: 'rincon-weather-title',
-        }));
-        this._currentLabel = new St.Label({
-            text: 'Automática (IP)',
-            style_class: 'rincon-weather-current',
-            width: 300,
+        const currentRow = new St.BoxLayout({
+            style_class: 'rincon-weather-current-row',
+            y_align: Clutter.ActorAlign.CENTER,
         });
-        ellipsize(this._currentLabel);
-        headerText.add_child(this._currentLabel);
+        this._currentTemp = new St.Label({
+            text: '--°',
+            style_class: 'rincon-weather-current-temp',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._currentDesc = new St.Label({
+            text: 'Clima --',
+            style_class: 'rincon-weather-current-desc',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        ellipsize(this._currentDesc);
+        currentRow.add_child(this._currentTemp);
+        currentRow.add_child(this._currentDesc);
+        headerText.add_child(currentRow);
+        this._currentPlace = new St.Label({
+            text: 'Automática (IP)',
+            style_class: 'rincon-weather-current-place',
+            x_expand: true,
+        });
+        ellipsize(this._currentPlace);
+        headerText.add_child(this._currentPlace);
         header.add_child(headerText);
         this._content.add_child(header);
+
+        this._metrics = {};
+        const metricsBox = new St.BoxLayout({
+            style_class: 'rincon-weather-metrics',
+        });
+        this._addMetric(metricsBox, 'apparent', 'Sensación');
+        this._addMetric(metricsBox, 'humidity', 'Humedad');
+        this._addMetric(metricsBox, 'wind', 'Viento');
+        this._content.add_child(metricsBox);
+
+        this._content.add_child(new St.Label({
+            text: 'Ubicación',
+            style_class: 'rincon-weather-section-title',
+        }));
 
         this._entry = createSearchEntry({
             hint_text: 'Buscar ciudad o municipio…',
@@ -120,22 +151,38 @@ export class WeatherPopup {
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
-        const autoLabel = new St.Label({
+        const autoContent = new St.BoxLayout({
+            style_class: 'rincon-weather-auto-content',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._autoIcon = new St.Icon({
+            icon_name: 'object-select-symbolic',
+            icon_size: 14,
+            style_class: 'rincon-weather-auto-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._autoLabel = new St.Label({
             text: 'Usar ubicación automática (IP)',
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        autoLabel.clutter_text.x_align = Clutter.ActorAlign.START;
-        this._autoButton.child = autoLabel;
+        this._autoLabel.clutter_text.x_align = Clutter.ActorAlign.START;
+        autoContent.add_child(this._autoIcon);
+        autoContent.add_child(this._autoLabel);
+        this._autoButton.child = autoContent;
         this._autoButton.connect('clicked', () => this._selectAuto());
         this._content.add_child(this._autoButton);
+
+        this._updateCurrent(this._monitor?.state);
 
         this._menu.connect('open-state-changed', (menu, open) => {
             if (this._destroyed)
                 return;
             if (open) {
-                this._updateCurrent();
+                this._updateCurrent(this._monitor?.state);
                 this._resetSearch();
                 GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                     if (!this._destroyed && this._menu?.isOpen)
@@ -148,28 +195,88 @@ export class WeatherPopup {
         });
     }
 
+    _addMetric(container, key, label) {
+        const box = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-weather-metric',
+            x_expand: true,
+        });
+        box.add_child(new St.Label({
+            text: label,
+            style_class: 'rincon-weather-metric-label',
+        }));
+        const value = new St.Label({
+            text: '--',
+            style_class: 'rincon-weather-metric-value',
+        });
+        box.add_child(value);
+        container.add_child(box);
+        this._metrics[key] = value;
+    }
+
     toggle() {
         if (this._destroyed)
             return;
         this._menu.toggle();
     }
 
-    _updateCurrent() {
-        const state = this._monitor?.state;
-        if (state?.available) {
+    setState(state) {
+        if (this._destroyed || !this._menu?.isOpen)
+            return;
+        this._updateCurrent(state);
+    }
+
+    _setCurrentIcon(iconFile) {
+        this._currentIcon.gicon = new Gio.FileIcon({
+            file: Gio.File.new_for_path(GLib.build_filenamev(
+                [EXTENSION_DIR, 'icons', 'weather', iconFile])),
+        });
+    }
+
+    _updateCurrent(state) {
+        if (this._destroyed)
+            return;
+
+        const available = Boolean(state?.available);
+        if (available) {
+            this._currentTemp.text = `${Math.round(state.temperature)}°`;
+            this._currentDesc.text = state.description || 'Clima';
             const place = state.city || 'Ubicación actual';
-            this._currentLabel.text = `${state.isCustom ? 'Personalizada' : 'Automática (IP)'}: ${place}`;
-            this._currentIcon.gicon = new Gio.FileIcon({
-                file: Gio.File.new_for_path(GLib.build_filenamev(
-                    [EXTENSION_DIR, 'icons', 'weather', state.iconFile || 'cloudy.svg'])),
-            });
+            this._currentPlace.text = state.isCustom
+                ? `${place} · Personalizada`
+                : `${place} · Automática (IP)`;
+            this._setCurrentIcon(state.iconFile || 'cloudy.svg');
+            this._metrics.apparent.text = typeof state.apparentTemperature === 'number'
+                ? `${Math.round(state.apparentTemperature)}°`
+                : '--';
+            this._metrics.humidity.text = typeof state.humidity === 'number'
+                ? `${Math.round(state.humidity)} %`
+                : '--';
+            this._metrics.wind.text = typeof state.windSpeed === 'number'
+                ? `${Math.round(state.windSpeed)} km/h`
+                : '--';
         } else {
-            this._currentLabel.text = 'Automática (IP)';
-            this._currentIcon.gicon = new Gio.FileIcon({
-                file: Gio.File.new_for_path(GLib.build_filenamev(
-                    [EXTENSION_DIR, 'icons', 'weather', 'cloudy.svg'])),
-            });
+            this._currentTemp.text = '--°';
+            this._currentDesc.text = 'Clima --';
+            this._currentPlace.text = 'Automática (IP)';
+            this._setCurrentIcon('cloudy.svg');
+            this._metrics.apparent.text = '--';
+            this._metrics.humidity.text = '--';
+            this._metrics.wind.text = '--';
         }
+
+        const isCustom = Boolean(state?.isCustom);
+        this._autoLabel.text = isCustom
+            ? 'Usar ubicación automática (IP)'
+            : 'Ubicación automática (IP) activa';
+        this._autoIcon.visible = !isCustom;
+        this._autoButton.style_class = isCustom
+            ? 'rincon-weather-auto'
+            : 'rincon-weather-auto rincon-weather-auto-active';
+        this._autoButton.reactive = isCustom;
+        this._autoButton.accessible_name = isCustom
+            ? 'Usar ubicación automática (IP)'
+            : 'Ubicación automática (IP) activa';
     }
 
     _resetSearch() {
@@ -365,6 +472,11 @@ export class WeatherPopup {
     }
 
     _selectAuto() {
+        if (!this._settings.get_boolean('weather-custom-location') &&
+            this._menu?.isOpen) {
+            this._menu.close();
+            return;
+        }
         this._settings.set_boolean('weather-custom-location', false);
         this._menu.close();
     }
@@ -393,8 +505,13 @@ export class WeatherPopup {
         this._hintLabel = null;
         this._resultsBox = null;
         this._autoButton = null;
+        this._autoIcon = null;
+        this._autoLabel = null;
         this._currentIcon = null;
-        this._currentLabel = null;
+        this._currentTemp = null;
+        this._currentDesc = null;
+        this._currentPlace = null;
+        this._metrics = null;
         this._sourceActor = null;
         this._settings = null;
         this._monitor = null;

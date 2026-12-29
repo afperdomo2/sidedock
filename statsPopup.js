@@ -10,6 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {formatMemory} from './stats.js';
 
 const EXTENSION_DIR = GLib.path_get_dirname(Gio.File.new_for_uri(import.meta.url).get_path());
+const CARD_WIDTH = 186;
 const BAR_WIDTH = 168;
 const BAR_HEIGHT = 6;
 
@@ -36,12 +37,15 @@ function localIcon(iconFile, size, styleClass) {
 
 /**
  * Detailed resource usage popup shown when clicking the stats block.
+ * The widgets are built once and updated in place so the popup does not
+ * flicker or rebuild its cards every time the stats tick.
  */
 export class StatsPopup {
     constructor(sourceActor, monitor) {
         this._sourceActor = sourceActor;
         this._monitor = monitor;
         this._destroyed = false;
+        this._cards = {};
 
         this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
         this._menu.box.add_style_class_name('rincon-stats-menu');
@@ -57,6 +61,8 @@ export class StatsPopup {
             visible: true,
         });
         this._menu.box.add_child(this._content);
+
+        this._build();
 
         this._menu.connect('open-state-changed', (menu, open) => {
             if (this._destroyed)
@@ -82,16 +88,23 @@ export class StatsPopup {
         this._render(state);
     }
 
-    _render(state) {
-        if (this._destroyed)
-            return;
-        this._content.destroy_all_children();
-
-        const title = new St.Label({
+    _build() {
+        const header = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-stats-header',
+        });
+        const titleRow = new St.BoxLayout({
+            style_class: 'rincon-stats-title-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        titleRow.add_child(localIcon('cpu-symbolic.svg', 18, 'rincon-stats-popup-icon'));
+        titleRow.add_child(new St.Label({
             text: 'Consumos del sistema',
             style_class: 'rincon-stats-title',
-        });
-        this._content.add_child(title);
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        header.add_child(titleRow);
+        this._content.add_child(header);
 
         const grid = new St.BoxLayout({
             style_class: 'rincon-stats-popup-grid',
@@ -106,101 +119,114 @@ export class StatsPopup {
             style_class: 'rincon-stats-popup-column',
         });
 
-        const cpuCores = state.cpuCores ?? 0;
-        left.add_child(this._makeDetailCard({
+        this._cards.cpu = this._makeDetailCard({
             iconFile: 'cpu-symbolic.svg',
             title: 'CPU',
+            color: [0.49, 0.76, 1.0],
+            lineCount: 1,
+        });
+        this._cards.disk = this._makeDetailCard({
+            iconFile: 'disk-symbolic.svg',
+            title: 'Disco',
+            color: [0.78, 0.65, 1.0],
+            lineCount: 2,
+        });
+        this._cards.ram = this._makeDetailCard({
+            iconFile: 'memory-symbolic.svg',
+            title: 'RAM',
+            color: [0.56, 0.87, 0.62],
+            lineCount: 2,
+        });
+        this._cards.swap = this._makeDetailCard({
+            iconFile: 'swap-symbolic.svg',
+            title: 'SWAP',
+            color: [0.98, 0.75, 0.45],
+            lineCount: 2,
+        });
+
+        left.add_child(this._cards.cpu.card);
+        left.add_child(this._cards.disk.card);
+        right.add_child(this._cards.ram.card);
+        right.add_child(this._cards.swap.card);
+        grid.add_child(left);
+        grid.add_child(right);
+        this._content.add_child(grid);
+
+        this._render(this._monitor.state);
+    }
+
+    _render(state) {
+        if (this._destroyed || !state)
+            return;
+
+        const cpuCores = state.cpuCores ?? 0;
+        this._updateCard('cpu', {
             value: state.cpuPercent === null ? '--%' : `${Math.round(state.cpuPercent)}%`,
             percent: state.cpuPercent ?? 0,
-            color: [0.49, 0.76, 1.0],
             lines: [
                 cpuCores > 0
                     ? `${cpuCores} ${cpuCores === 1 ? 'núcleo' : 'núcleos'}`
                     : 'Núcleos no disponibles',
             ],
-        }));
+        });
 
         if (state.diskTotal > 0) {
-            left.add_child(this._makeDetailCard({
-                iconFile: 'disk-symbolic.svg',
-                title: 'Disco',
-                value: state.diskText,
+            this._updateCard('disk', {
+                value: `${Math.round(state.diskPercent)}%`,
                 percent: state.diskPercent,
-                color: [0.78, 0.65, 1.0],
                 lines: [
                     `${formatMemory(state.diskUsed)} usados de ${formatMemory(state.diskTotal)}`,
                     `${formatMemory(state.diskFree)} libres`,
                 ],
-            }));
+            });
         } else {
-            left.add_child(this._makeDetailCard({
-                iconFile: 'disk-symbolic.svg',
-                title: 'Disco',
+            this._updateCard('disk', {
                 value: '--%',
                 percent: 0,
-                color: [0.78, 0.65, 1.0],
-                lines: ['Sin datos'],
-            }));
+                lines: ['Sin datos', ''],
+            });
         }
 
         if (state.memoryTotal > 0) {
-            right.add_child(this._makeDetailCard({
-                iconFile: 'memory-symbolic.svg',
-                title: 'RAM',
-                value: formatMemory(state.memoryUsed),
+            this._updateCard('ram', {
+                value: `${Math.round(state.memoryPercent)}%`,
                 percent: state.memoryPercent,
-                color: [0.56, 0.87, 0.62],
                 lines: [
-                    `de ${formatMemory(state.memoryTotal)} · ${formatMemory(state.memoryFree)} libres`,
+                    `${formatMemory(state.memoryUsed)} usados de ${formatMemory(state.memoryTotal)}`,
+                    `${formatMemory(state.memoryFree)} libres`,
                 ],
-            }));
+            });
         } else {
-            right.add_child(this._makeDetailCard({
-                iconFile: 'memory-symbolic.svg',
-                title: 'RAM',
+            this._updateCard('ram', {
                 value: '--',
                 percent: 0,
-                color: [0.56, 0.87, 0.62],
-                lines: ['Sin datos'],
-            }));
+                lines: ['Sin datos', ''],
+            });
         }
 
         if (state.swapTotal > 0) {
-            right.add_child(this._makeDetailCard({
-                iconFile: 'swap-symbolic.svg',
-                title: 'SWAP',
-                value: formatMemory(state.swapUsed),
+            this._updateCard('swap', {
+                value: `${Math.round(state.swapPercent)}%`,
                 percent: state.swapPercent,
-                color: [0.98, 0.75, 0.45],
                 lines: [
-                    `de ${formatMemory(state.swapTotal)} · ${formatMemory(state.swapFree)} libres`,
+                    `${formatMemory(state.swapUsed)} usados de ${formatMemory(state.swapTotal)}`,
+                    `${formatMemory(state.swapFree)} libres`,
                 ],
-            }));
+            });
         } else {
-            right.add_child(this._makeDetailCard({
-                iconFile: 'swap-symbolic.svg',
-                title: 'SWAP',
+            this._updateCard('swap', {
                 value: '--',
                 percent: 0,
-                color: [0.98, 0.75, 0.45],
-                lines: ['No configurada'],
-            }));
+                lines: ['No configurada', ''],
+            });
         }
-
-        grid.add_child(left);
-        grid.add_child(right);
-        this._content.add_child(grid);
-        this._content.add_child(new St.Label({
-            text: 'Clic en la barra para cerrar',
-            style_class: 'rincon-stats-hint',
-        }));
     }
 
-    _makeDetailCard({iconFile, title, value, percent, color, lines}) {
+    _makeDetailCard({iconFile, title, color, lineCount}) {
         const card = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'rincon-stats-detail-card',
-            width: 186,
+            width: CARD_WIDTH,
         });
         const header = new St.BoxLayout({
             style_class: 'rincon-stats-detail-header',
@@ -214,12 +240,21 @@ export class StatsPopup {
             y_align: Clutter.ActorAlign.CENTER,
         });
         header.add_child(titleLabel);
-        header.add_child(new St.Label({
-            text: value,
+        const valueLabel = new St.Label({
+            text: '--',
             style_class: 'rincon-stats-detail-value',
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        header.add_child(valueLabel);
         card.add_child(header);
+
+        const detail = {
+            card,
+            valueLabel,
+            lines: [],
+            percent: 0,
+            color,
+        };
 
         const bar = new St.DrawingArea({
             style_class: 'rincon-stats-detail-bar',
@@ -233,13 +268,13 @@ export class StatsPopup {
             const [width, height] = area.get_surface_size();
             const cr = area.get_context();
             try {
-                const fraction = Math.min(1, Math.max(0, (percent ?? 0) / 100));
+                const fraction = Math.min(1, Math.max(0, (detail.percent ?? 0) / 100));
                 cr.setSourceRGBA(1, 1, 1, 0.18);
                 roundedRect(cr, 0, 0, width, height, height / 2);
                 cr.fill();
                 if (fraction > 0) {
                     const fillWidth = Math.max(height, width * fraction);
-                    const [r, g, b] = color;
+                    const [r, g, b] = detail.color;
                     cr.setSourceRGBA(r, g, b, 0.95);
                     roundedRect(cr, 0, 0, fillWidth, height, height / 2);
                     cr.fill();
@@ -248,25 +283,40 @@ export class StatsPopup {
                 cr.$dispose();
             }
         });
+        detail.bar = bar;
         card.add_child(bar);
 
-        for (const line of lines) {
+        for (let i = 0; i < lineCount; i++) {
             const label = new St.Label({
-                text: line,
+                text: '',
                 style_class: 'rincon-stats-detail-line',
                 x_expand: true,
             });
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             label.clutter_text.line_wrap = false;
+            detail.lines.push(label);
             card.add_child(label);
         }
-        return card;
+        return detail;
+    }
+
+    _updateCard(key, {value, percent, lines}) {
+        const detail = this._cards[key];
+        if (!detail)
+            return;
+        detail.valueLabel.text = value;
+        detail.percent = percent ?? 0;
+        detail.bar.queue_repaint();
+        detail.lines.forEach((label, index) => {
+            label.text = lines[index] ?? '';
+        });
     }
 
     destroy() {
         if (this._destroyed)
             return;
         this._destroyed = true;
+        this._cards = {};
 
         if (this._menu) {
             this._manager?.removeMenu(this._menu);
