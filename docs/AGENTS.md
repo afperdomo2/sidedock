@@ -9,7 +9,7 @@ correspondiente a tu tarea.
 | Archivo | Qué contiene |
 |---|---|
 | [`../AGENTS.md`](../AGENTS.md) | **Reglas obligatorias de seguridad** para un repositorio público: secretos, `.env`, claves, rutas locales. Léelo antes de commitear. |
-| [`../README.md`](../README.md) | Guía de usuario: características, instalación, uso, comandos, fases y estructura. |
+| [`../README.md`](../README.md) | Guía de usuario: características, instalación, uso y comandos. |
 | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) | Arquitectura técnica: ciclo de vida, módulos, flujos de datos, GSettings, caché, seguridad y cómo añadir bloques. |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Cómo contribuir, pruebas locales, CI y qué esperar del proceso. |
 | [`../RUNBOOK.md`](../RUNBOOK.md) | Qué hacer cuando la extensión falla: diagnóstico, recuperación y rollback. |
