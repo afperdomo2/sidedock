@@ -11,7 +11,7 @@ detener contenedores, muestra el consumo mensual de OpenCode Go con los límites
 de 5 horas, semanal y mensual, y muestra el estado del clima local con ubicación
 seleccionable.
 
-> Nombre provisional. UUID de la extensión: `rincon@felipe`.
+> UUID de la extensión: `rincon@felipe`.
 
 ## Requisitos
 
