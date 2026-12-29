@@ -15,6 +15,8 @@ correspondiente a tu tarea.
 | [`../RUNBOOK.md`](../RUNBOOK.md) | Qué hacer cuando la extensión falla: diagnóstico, recuperación y rollback. |
 | [`architecture/README.md`](architecture/README.md) | Diagrama de arquitectura (HTML y PNG claro/oscuro) y créditos de iconos. |
 | [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI de GitHub Actions para la rama `main`. |
+| [`../.github/workflows/release.yml`](../.github/workflows/release.yml) | Release automática con semantic-release en `push` a `main`. |
+| [`../.releaserc.json`](../.releaserc.json) | Configuración de semantic-release (tags `vX.Y.Z` y notas). |
 
 ## 🗺️ Mapa rápido del código
 
@@ -34,6 +36,7 @@ correspondiente a tu tarea.
 ## ⚙️ Comandos útiles
 
 ```bash
+make hooks      # activa el hook local de Conventional Commits
 make check      # valida sintaxis JS, metadata.json, esquema GSettings e install.sh
 make schema     # compila solo el esquema GSettings
 make install    # compila e instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
@@ -62,6 +65,8 @@ make reload     # recarga estilos/estado (NO recarga cambios de JS)
    afecta al usuario y el diagrama de `docs/architecture/`.
 8. **GNOME Shell 50 cachea módulos ES**: `disable`/`enable` no recarga cambios
    de JS; para probar usar `make dev` o reiniciar la sesión Wayland.
+9. **Commits con Conventional Commits**: de ellos depende la versión automática
+   de semantic-release; `make hooks` activa la validación local.
 
 ## 🔍 Antes de commitear
 

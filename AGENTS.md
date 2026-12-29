@@ -29,6 +29,16 @@ historia. Por eso aplican estas restricciones sin excepción.
 - No usar `git add -f` para forzar archivos ignorados.
 - No crear ramas, tags ni remotos con contenido sensible.
 
+## Versionado y commits
+
+- Los mensajes de commit deben seguir **Conventional Commits**
+  (`feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `ci:`, `build:`,
+  `chore:`, con scope opcional y `!` para cambios incompatibles). Activar el hook
+  local una vez por clon con `make hooks`.
+- El versionado es automático con `semantic-release` al hacer `push` a `main`:
+  crea el tag `vX.Y.Z` y la GitHub Release con notas. No se edita la versión a mano.
+- La rama de trabajo es únicamente `main`; no se crean ramas de release.
+
 ## Alcance
 
 Estas reglas aplican a todo el repositorio, a todas las ramas y a cualquier cambio
@@ -43,5 +53,5 @@ generado por un agente o por una persona. Ante la duda, no commitear.
 - [`docs/README.md`](docs/README.md) — índice de la carpeta `docs/`.
 - [`docs/architecture/README.md`](docs/architecture/README.md) — diagrama de
   arquitectura (HTML/PNG) y créditos de iconos.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — cómo contribuir, pruebas y CI.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — cómo contribuir, pruebas, CI y releases.
 - [`RUNBOOK.md`](RUNBOOK.md) — diagnóstico, recuperación y rollback.

@@ -3,11 +3,12 @@ SCHEMA := org.gnome.shell.extensions.sidedock
 DEST ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/gnome-shell/extensions/$(UUID)
 DEVKIT_FLAGS ?= --wayland --mode=ubuntu
 
-.PHONY: help install uninstall enable disable reload dev dev-stop logs schema check clean
+.PHONY: help hooks install uninstall enable disable reload dev dev-stop logs schema check clean
 
 help:
 	@echo "Sidedock — comandos disponibles:"
 	@echo "  make check       Valida sintaxis JS, metadata, esquema GSettings e instalador"
+	@echo "  make hooks       Activa el hook local de Conventional Commits"
 	@echo "  make install     Compila el esquema e instala la extensión"
 	@echo "  make dev         Instala y abre una sesión de desarrollo aislada (--devkit --wayland)"
 	@echo "  make dev-stop    Cierra la sesión de desarrollo abierta"
@@ -18,6 +19,10 @@ help:
 	@echo "  make uninstall   Deshabilita y elimina la extensión instalada"
 	@echo "  make schema      Compila únicamente el esquema GSettings en schemas/"
 	@echo "  make clean       Elimina artefactos de compilación del repositorio"
+
+hooks:
+	@git config core.hooksPath .githooks
+	@echo "Hook commit-msg activado (Conventional Commits)."
 
 check:
 	@echo "Validando metadata.json…"

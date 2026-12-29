@@ -14,9 +14,10 @@ esperar del proceso de revisión.
 - La rama principal es **`main`** y es la única que dispara la CI.
 - Los cambios se proponen como **pull request hacia `main`** (o parche/issue si
   aún no tienes permisos). Mantén cada PR enfocado en un solo tema.
-- Los commits pueden seguir el estilo que ya usa el historial, por ejemplo
-  `F17: reorganiza módulos en src/monitors y src/popups` o prefijos descriptivos
-  como `fix:`, `docs:` o `ci:`.
+- Los commits deben seguir **Conventional Commits** (`feat:`, `fix:`, `docs:`,
+  `refactor:`, `perf:`, `test:`, `ci:`, `build:`, `chore:`, con scope opcional
+  y `!` para cambios incompatibles). Activa el hook local una vez por clon con
+  `make hooks`; de ello depende el cálculo automático de la versión.
 - Antes de abrir el PR, actualiza la documentación afectada:
   - Cambios de uso o comportamiento → `README.md`.
   - Cambios de arquitectura, módulos, flujos o configuración → `ARCHITECTURE.md`
@@ -49,6 +50,7 @@ bibliotecas de GNOME (`St`, `Clutter`, `Shell`, `Meta`, `Gio`, `GLib`, `Soup`,
 ## 🧪 Probar en local
 
 ```bash
+make hooks      # activa el hook local de Conventional Commits
 make check      # validaciones rápidas (ver abajo)
 make schema     # compila el esquema GSettings
 make install    # instala en ~/.local/share/gnome-shell/extensions/sidedock@felipe
@@ -127,6 +129,27 @@ en `push` a `main`, en pull requests hacia `main` y de forma manual
 
 La CI debe estar en verde antes de integrar. No hay despliegue automático:
 instalar o publicar la extensión es un paso manual.
+
+## 🚀 Releases
+
+Las releases son automáticas con [semantic-release](https://semantic-release.gitbook.io/).
+**No se edita la versión a mano**: se deriva de los Conventional Commits.
+
+Al hacer `push` a `main`, `.github/workflows/release.yml` analiza los commits
+desde el último tag y crea el tag `vX.Y.Z` y la GitHub Release con las notas.
+
+| Commits incluidos | Versión |
+|---|---|
+| `fix` | PATCH (`1.0.1`) |
+| `feat` | MINOR (`1.1.0`) |
+| `feat!` o `BREAKING CHANGE:` | MAJOR (`2.0.0`) |
+| `docs`, `test`, `ci`, `chore` | No genera release |
+
+La versión de la aplicación se lee del último tag (`git describe --tags --abbrev=0`):
+`install.sh` la escribe como `version-name` en la copia instalada de
+`metadata.json`, sin modificar el archivo versionado en el repositorio. La base
+inicial es `v1.0.0`, creada manualmente antes de activar semantic-release; a
+partir de ahí el proceso es automático.
 
 ## 👀 Qué esperar del proceso
 

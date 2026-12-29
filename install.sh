@@ -25,6 +25,23 @@ for file in "$SRC_DIR"/*.js "$SRC_DIR"/metadata.json "$SRC_DIR"/stylesheet.css; 
     fi
 done
 
+# La versión se deriva del último tag de Git (semantic-release); no se edita a mano.
+VERSION="$(git -C "$SRC_DIR" describe --tags --abbrev=0 2>/dev/null || true)"
+if [[ -n "$VERSION" && -f "$DEST/metadata.json" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$DEST/metadata.json" "$VERSION" <<'PY'
+import json
+import sys
+
+path, version = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as fh:
+    metadata = json.load(fh)
+metadata["version-name"] = version
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(metadata, fh, ensure_ascii=False, indent=2)
+    fh.write("\n")
+PY
+fi
+
 if [[ -d "$SRC_DIR/src" ]]; then
     rm -rf "$DEST/src"
     while IFS= read -r -d '' file; do

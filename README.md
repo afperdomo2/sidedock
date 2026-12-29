@@ -1,6 +1,7 @@
 # 🪟 Sidedock
 
 [![CI](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/afperdomo2/sidedock?display_name=tag&sort=semver)](https://github.com/afperdomo2/sidedock/releases)
 [![Cobertura](https://img.shields.io/badge/cobertura-N%2FA-lightgrey)](CONTRIBUTING.md)
 [![Licencia](https://img.shields.io/badge/licencia-por%20definir-orange)](#-licencia)
 
@@ -444,6 +445,7 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
 | `RUNBOOK.md` | Diagnóstico, recuperación y rollback ante fallos. |
 | `docs/` | Diagrama de arquitectura (HTML/PNG) y contexto para agentes de IA. |
 | `.github/workflows/ci.yml` | CI de GitHub Actions para la rama `main`. |
+| `.github/workflows/release.yml` / `.releaserc.json` | Release automática con semantic-release al hacer `push` a `main`. |
 
 ## 📚 Documentación
 
@@ -479,6 +481,22 @@ make dev    # sesión aislada para reproducir y depurar
 
 Para problemas concretos (barra que no aparece, bloque vacío, Docker, OpenCode
 Go, clima, rollback…) consulta [`RUNBOOK.md`](RUNBOOK.md).
+
+## 🚀 Versiones y releases
+
+El proyecto usa **Semantic Versioning** (`vX.Y.Z`) y releases automáticas con
+**semantic-release** al hacer `push` a `main`.
+
+| Commits | Versión |
+|---|---|
+| `fix` | PATCH (`1.0.1`) |
+| `feat` | MINOR (`1.1.0`) |
+| `feat!` o `BREAKING CHANGE:` | MAJOR (`2.0.0`) |
+| `docs`, `test`, `ci`, `chore` | No genera release |
+
+Los mensajes deben seguir Conventional Commits; activa el hook local con
+`make hooks`. El workflow `.github/workflows/release.yml` crea el tag y la
+GitHub Release con las notas. La versión instalada se deriva del último tag.
 
 ## 🤝 Contribuir
 
