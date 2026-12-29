@@ -17,6 +17,30 @@ muestra el estado del clima local con ubicación seleccionable.
 
 > UUID de la extensión: `sidedock@felipe`.
 
+## 📸 Capturas
+
+Vista principal de la barra flotante sobre el escritorio de Ubuntu y sus paneles, con datos de ejemplo.
+
+![Barra flotante de Sidedock en la parte inferior del escritorio, con reproductor, consumos, OpenCode Go, Puertos, Docker, Pomodoro y clima](docs/screenshots/barra.webp)
+
+| Consumos del sistema | Puertos |
+|---|---|
+| <img src="docs/screenshots/consumos.webp" alt="Panel de consumos del sistema con tarjetas de CPU, disco, RAM y SWAP, carga media y procesos con más CPU y RAM"> | <img src="docs/screenshots/puertos.webp" alt="Panel de puertos en uso con filtros Todos y Dev, servicios conocidos, procesos, contenedores Docker y acciones"> |
+| CPU, disco, RAM, SWAP, carga media y procesos principales. | Puertos TCP en escucha con filtros, apertura, copia, kill y parada de contenedores. |
+
+| Docker | OpenCode Go |
+|---|---|
+| <img src="docs/screenshots/docker.webp" alt="Panel de Docker con resumen de disco, filtros Activos y Todos, contenedores agrupados por proyecto y acciones"> | <img src="docs/screenshots/opencode-go.webp" alt="Panel de OpenCode Go con los límites de 5 horas, semanal y mensual, y el historial mensual"> |
+| Contenedores agrupados por proyecto, desglose de disco y acciones. | Límites de 5 horas, semanal y mensual, con historial mensual. |
+
+| Clima | Pomodoro |
+|---|---|
+| <img src="docs/screenshots/clima.webp" alt="Panel del clima con temperatura, condición, sensación térmica, humedad, viento, pronóstico y buscador de municipios"> | <img src="docs/screenshots/pomodoro.webp" alt="Panel de Pomodoro con modos de trabajo y descanso, presets, cuenta atrás, barra de progreso y sesiones completadas"> |
+| Clima actual, pronóstico y búsqueda de municipios. | Modos, presets, cuenta atrás y sesiones completadas. |
+
+> Capturas de la extensión ejecutándose en GNOME Shell 50 con datos de ejemplo. Viven en
+> [`docs/screenshots`](docs/screenshots).
+
 ## 🏗️ Arquitectura
 
 ![Diagrama de arquitectura de Sidedock](docs/architecture/sidedock-arquitectura.png)
@@ -473,7 +497,7 @@ Al terminar, vuelve a la rama principal: `git checkout main`.
 | `ARCHITECTURE.md` | Arquitectura técnica, flujos de datos y guía para añadir bloques. |
 | `CONTRIBUTING.md` | Cómo contribuir, pruebas locales y proceso de revisión. |
 | `RUNBOOK.md` | Diagnóstico, recuperación y rollback ante fallos. |
-| `docs/` | Diagrama de arquitectura (HTML/PNG) y contexto para agentes de IA. |
+| `docs/` | Diagrama de arquitectura (HTML/PNG), capturas de la barra y los paneles (`docs/screenshots/`) y contexto para agentes de IA. |
 | `.github/workflows/ci.yml` | CI de GitHub Actions para la rama `main`: validación, ESLint, ShellCheck, tests y cobertura. |
 | `.github/workflows/release.yml` / `.releaserc.json` | Release automática con semantic-release al hacer `push` a `main`. |
 

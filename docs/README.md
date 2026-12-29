@@ -10,6 +10,8 @@
   fluyen los datos entre barra, monitores, paneles y fuentes.
 - [Diagrama de arquitectura](architecture/README.md) — versión HTML offline y
   PNG claro/oscuro.
+- [Capturas del README](../README.md#-capturas) — barra flotante y paneles con
+  datos de ejemplo; las imágenes viven en [`screenshots/`](screenshots).
 
 ## Contribuir y operar
 

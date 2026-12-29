@@ -14,6 +14,7 @@ correspondiente a tu tarea.
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Cómo contribuir, pruebas locales, CI y qué esperar del proceso. |
 | [`../RUNBOOK.md`](../RUNBOOK.md) | Qué hacer cuando la extensión falla: diagnóstico, recuperación y rollback. |
 | [`architecture/README.md`](architecture/README.md) | Diagrama de arquitectura (HTML y PNG claro/oscuro) y créditos de iconos. |
+| [`screenshots/`](screenshots) | Capturas de la barra flotante y sus paneles para el README, con datos de ejemplo. |
 | [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI de GitHub Actions para la rama `main`. |
 | [`../.github/workflows/release.yml`](../.github/workflows/release.yml) | Release automática con semantic-release en `push` a `main`. |
 | [`../.releaserc.json`](../.releaserc.json) | Configuración de semantic-release (tags `vX.Y.Z` y notas). |
