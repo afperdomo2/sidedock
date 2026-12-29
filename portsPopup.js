@@ -1,0 +1,414 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+const ROW_HEIGHT = 52;
+const MAX_LIST_HEIGHT = 302;
+const FORCE_DELAY_MS = 500;
+const XDG_OPEN = GLib.find_program_in_path('xdg-open') ?? '/usr/bin/xdg-open';
+
+function ellipsize(label) {
+    label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+    label.clutter_text.line_wrap = false;
+}
+
+/**
+ * Popup attached to the ports chip: lists listening TCP ports with their
+ * process, bind address and actions to open, kill or stop the Docker container.
+ */
+export class PortPopup {
+    constructor(sourceActor, monitor, actions = {}) {
+        this._sourceActor = sourceActor;
+        this._monitor = monitor;
+        this._actions = actions;
+        this._destroyed = false;
+        this._showDevOnly = false;
+        this._terminating = new Map();
+        this._stoppingPorts = new Set();
+
+        this._menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.BOTTOM);
+        this._menu.box.add_style_class_name('rincon-ports-menu');
+        Main.uiGroup.add_child(this._menu.actor);
+        this._menu.actor.hide();
+
+        this._manager = new PopupMenu.PopupMenuManager(sourceActor);
+        this._manager.addMenu(this._menu);
+
+        this._content = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-ports-popup',
+            visible: true,
+        });
+        this._menu.box.add_child(this._content);
+
+        this._menu.connect('open-state-changed', (menu, open) => {
+            if (this._destroyed)
+                return;
+            if (open) {
+                this._terminating.clear();
+                this._render(this._monitor.state);
+                this._monitor?.refresh();
+            } else {
+                this._terminating.clear();
+            }
+        });
+    }
+
+    get isOpen() {
+        return this._menu?.isOpen ?? false;
+    }
+
+    toggle() {
+        if (this._destroyed)
+            return;
+        this._menu.toggle();
+    }
+
+    setState(state) {
+        if (this._destroyed || !this._menu.isOpen)
+            return;
+        this._render(state);
+    }
+
+    _clear() {
+        this._content.destroy_all_children();
+    }
+
+    _makeIcon(iconName, size, styleClass) {
+        return new St.Icon({
+            icon_name: iconName,
+            icon_size: size,
+            style_class: styleClass,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+    }
+
+    _pruneTerminating(ports) {
+        const byPort = new Map(ports.map(entry => [entry.port, entry]));
+        for (const [port, pending] of [...this._terminating.entries()]) {
+            const entry = byPort.get(port);
+            if (!entry) {
+                this._terminating.delete(port);
+                continue;
+            }
+            const currentPids = new Set(entry.pids.map(info => info.pid));
+            if (!pending.pids.some(pid => currentPids.has(pid)))
+                this._terminating.delete(port);
+        }
+    }
+
+    _render(state) {
+        if (this._destroyed)
+            return;
+        this._clear();
+
+        const ports = state.ports ?? [];
+        this._pruneTerminating(ports);
+
+        const header = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-ports-header',
+        });
+
+        const titleRow = new St.BoxLayout({
+            style_class: 'rincon-ports-popup-title-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        titleRow.add_child(this._makeIcon(
+            'network-server-symbolic', 18, 'rincon-ports-popup-icon'));
+        titleRow.add_child(new St.Label({
+            text: 'Puertos en uso',
+            style_class: 'rincon-ports-title',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        header.add_child(titleRow);
+
+        if (!state.available) {
+            header.add_child(new St.Label({
+                text: 'No se pudo leer la lista de puertos (ss no disponible)',
+                style_class: 'rincon-ports-empty',
+            }));
+            this._content.add_child(header);
+            return;
+        }
+
+        const summary = state.count === 0
+            ? 'Ningún puerto TCP en escucha'
+            : `${state.count} en escucha · ${state.devCount} de desarrollo`;
+        header.add_child(new St.Label({
+            text: summary,
+            style_class: 'rincon-ports-summary',
+        }));
+        this._content.add_child(header);
+
+        this._content.add_child(this._makeControls(state));
+
+        const visible = this._showDevOnly
+            ? ports.filter(entry => entry.dev)
+            : ports;
+
+        const rowsBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-ports-rows',
+        });
+
+        if (!visible.length) {
+            rowsBox.add_child(new St.Label({
+                text: this._showDevOnly
+                    ? 'No hay puertos de desarrollo en escucha. Cambia a «Todos».'
+                    : 'No hay puertos en escucha.',
+                style_class: 'rincon-ports-empty',
+                width: 396,
+            }));
+        } else {
+            for (const entry of visible)
+                rowsBox.add_child(this._makeRow(entry));
+        }
+
+        const contentHeight = Math.max(1, visible.length) * ROW_HEIGHT + 6;
+        const scroll = new St.ScrollView({
+            style_class: 'rincon-ports-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            height: Math.min(contentHeight, MAX_LIST_HEIGHT),
+            child: rowsBox,
+        });
+        this._content.add_child(scroll);
+    }
+
+    _makeControls(state) {
+        const controls = new St.BoxLayout({
+            style_class: 'rincon-ports-controls',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const filters = new St.BoxLayout({
+            style_class: 'rincon-ports-filters',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        filters.add_child(this._makeFilterButton(
+            `Todos (${state.count})`, !this._showDevOnly,
+            () => this._setShowDevOnly(false)));
+        filters.add_child(this._makeFilterButton(
+            `Dev (${state.devCount})`, this._showDevOnly,
+            () => this._setShowDevOnly(true)));
+        controls.add_child(filters);
+
+        const refresh = new St.Button({
+            style_class: 'rincon-ports-refresh',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            accessible_name: 'Actualizar puertos',
+            child: this._makeIcon(
+                'view-refresh-symbolic', 14, 'rincon-ports-refresh-icon'),
+        });
+        refresh.connect('clicked', () => this._monitor?.refresh());
+        controls.add_child(refresh);
+        return controls;
+    }
+
+    _makeFilterButton(text, active, callback) {
+        const button = new St.Button({
+            style_class: active
+                ? 'rincon-ports-filter rincon-ports-filter-active'
+                : 'rincon-ports-filter',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            label: text,
+        });
+        button.connect('clicked', () => callback());
+        return button;
+    }
+
+    _setShowDevOnly(showDevOnly) {
+        if (this._showDevOnly === showDevOnly)
+            return;
+        this._showDevOnly = showDevOnly;
+        this._render(this._monitor.state);
+    }
+
+    _makeRow(entry) {
+        const row = new St.BoxLayout({
+            style_class: 'rincon-ports-row',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        const info = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'rincon-ports-info',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        const line1 = new St.BoxLayout({
+            style_class: 'rincon-ports-line1',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        line1.add_child(new St.Label({
+            text: String(entry.port),
+            style_class: 'rincon-ports-port',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        if (entry.service) {
+            line1.add_child(new St.Label({
+                text: entry.service,
+                style_class: entry.web
+                    ? 'rincon-ports-service'
+                    : 'rincon-ports-service rincon-ports-service-data',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+        info.add_child(line1);
+
+        let detailText;
+        if (entry.docker) {
+            const project = entry.docker.project ? ` · ${entry.docker.project}` : '';
+            detailText = `Docker · ${entry.docker.name}${project} · ${entry.bind}`;
+        } else if (entry.pids.length) {
+            const first = entry.pids[0];
+            const extra = entry.pids.length > 1 ? ` +${entry.pids.length - 1}` : '';
+            detailText = `${first.name || '?'} (${first.pid})${extra} · ${entry.bind}`;
+        } else {
+            detailText = `otro usuario · ${entry.bind}`;
+        }
+        const detail = new St.Label({
+            text: detailText,
+            style_class: entry.docker
+                ? 'rincon-ports-detail rincon-ports-detail-docker'
+                : 'rincon-ports-detail',
+            x_expand: true,
+        });
+        ellipsize(detail);
+        info.add_child(detail);
+        row.add_child(info);
+
+        const actions = new St.BoxLayout({
+            style_class: 'rincon-ports-actions',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        if (entry.web) {
+            actions.add_child(this._makeActionButton('Abrir', null,
+                () => this._openUrl(entry.url), 'web-browser-symbolic'));
+        }
+
+        if (entry.docker && this._actions.onStopContainer) {
+            if (this._stoppingPorts.has(entry.port)) {
+                actions.add_child(new St.Label({
+                    text: 'Deteniendo…',
+                    style_class: 'rincon-ports-busy',
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+            } else {
+                actions.add_child(this._makeActionButton('Detener',
+                    'rincon-ports-danger',
+                    () => this._stopContainer(entry),
+                    'media-playback-stop-symbolic'));
+            }
+        } else if (entry.killablePids.length) {
+            const pending = this._terminating.get(entry.port);
+            const forceable = pending &&
+                Date.now() - pending.at >= FORCE_DELAY_MS;
+            actions.add_child(this._makeActionButton(
+                forceable ? 'Forzar' : 'Matar',
+                'rincon-ports-danger',
+                () => this._kill(entry, forceable ? 'KILL' : 'TERM'),
+                'process-stop-symbolic'));
+        } else {
+            actions.add_child(new St.Label({
+                text: entry.locked ? 'requiere root' : 'protegido',
+                style_class: 'rincon-ports-locked',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+
+        row.add_child(actions);
+        return row;
+    }
+
+    _makeActionButton(text, extraClass, callback, iconName = null) {
+        const content = new St.BoxLayout({
+            style_class: 'rincon-action-content',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        if (iconName)
+            content.add_child(this._makeIcon(iconName, 12, 'rincon-action-icon'));
+        content.add_child(new St.Label({
+            text,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const button = new St.Button({
+            style_class: extraClass
+                ? `rincon-ports-action ${extraClass}`
+                : 'rincon-ports-action',
+            reactive: true,
+            track_hover: true,
+            can_focus: false,
+            child: content,
+        });
+        button.connect('clicked', () => callback());
+        return button;
+    }
+
+    _openUrl(url) {
+        try {
+            Gio.Subprocess.new(
+                [XDG_OPEN, url],
+                Gio.SubprocessFlags.STDOUT_SILENCE |
+                Gio.SubprocessFlags.STDERR_SILENCE);
+        } catch (e) {
+            console.warn(`[rincon] No se pudo abrir ${url}: ${e.message}`);
+        }
+    }
+
+    _kill(entry, signal) {
+        const pids = entry.killablePids ?? [];
+        if (!pids.length)
+            return;
+        this._terminating.set(entry.port, {pids, at: Date.now()});
+        this._monitor?.killPids(pids, signal);
+    }
+
+    async _stopContainer(entry) {
+        if (!entry.docker || this._stoppingPorts.has(entry.port))
+            return;
+        this._stoppingPorts.add(entry.port);
+        this._render(this._monitor.state);
+        try {
+            await this._actions.onStopContainer(entry.docker.id);
+        } catch (e) {
+            if (!this._destroyed)
+                console.warn(`[rincon] No se pudo detener el contenedor: ${e.message}`);
+        } finally {
+            this._stoppingPorts.delete(entry.port);
+            if (!this._destroyed)
+                this._render(this._monitor.state);
+        }
+    }
+
+    destroy() {
+        if (this._destroyed)
+            return;
+        this._destroyed = true;
+        this._terminating.clear();
+        this._stoppingPorts.clear();
+
+        if (this._menu) {
+            this._manager?.removeMenu(this._menu);
+            this._menu.destroy();
+            this._menu = null;
+        }
+        this._manager = null;
+        this._content = null;
+        this._sourceActor = null;
+        this._monitor = null;
+        this._actions = null;
+    }
+}

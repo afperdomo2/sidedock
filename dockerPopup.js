@@ -398,19 +398,32 @@ export class DockerPopup {
 
         if (container.running) {
             actions.add_child(this._makeActionButton('Detener', 'rincon-docker-danger',
-                () => this._monitor.stopContainer(container.id)));
+                () => this._monitor.stopContainer(container.id),
+                'media-playback-stop-symbolic'));
             actions.add_child(this._makeActionButton('Reiniciar', null,
-                () => this._monitor.restartContainer(container.id)));
+                () => this._monitor.restartContainer(container.id),
+                'view-refresh-symbolic'));
         } else {
             actions.add_child(this._makeActionButton('Iniciar', null,
-                () => this._monitor.startContainer(container.id)));
+                () => this._monitor.startContainer(container.id),
+                'media-playback-start-symbolic'));
         }
 
         row.add_child(actions);
         return row;
     }
 
-    _makeActionButton(text, extraClass, callback) {
+    _makeActionButton(text, extraClass, callback, iconName = null) {
+        const content = new St.BoxLayout({
+            style_class: 'rincon-action-content',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        if (iconName)
+            content.add_child(this._makeIcon(iconName, 12, 'rincon-action-icon'));
+        content.add_child(new St.Label({
+            text,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
         const button = new St.Button({
             style_class: extraClass
                 ? `rincon-docker-action ${extraClass}`
@@ -418,7 +431,7 @@ export class DockerPopup {
             reactive: true,
             track_hover: true,
             can_focus: false,
-            label: text,
+            child: content,
         });
         button.connect('clicked', () => callback());
         return button;

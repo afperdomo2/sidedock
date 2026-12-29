@@ -1,5 +1,5 @@
 .rincon-bar {
-    background-color: rgba(28, 28, 32, 0.88);
+    background-color: #000000;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 14px;
     padding: 5px 8px;
@@ -8,7 +8,8 @@
 }
 
 .rincon-bar.dragging {
-    background-color: rgba(42, 42, 48, 0.95);
+    background-color: #000000;
+    border-color: rgba(255, 255, 255, 0.30);
 }
 
 .rincon-handle {
@@ -86,14 +87,17 @@
     color: #ffffff;
 }
 
+.rincon-media-side {
+    spacing: 2px;
+}
+
 .rincon-equalizer {
-    margin: 0 1px 0 4px;
+    margin: 0;
 }
 
 .rincon-volume {
-    spacing: 3px;
-    border-left: 1px solid rgba(255, 255, 255, 0.14);
-    padding-left: 5px;
+    spacing: 2px;
+    padding-top: 1px;
 }
 
 .rincon-volume-button {
@@ -120,17 +124,17 @@
 .rincon-stats-card {
     background-color: rgba(255, 255, 255, 0.055);
     border-radius: 8px;
-    padding: 2px 5px;
-    spacing: 1px;
+    padding: 1px 4px;
+    spacing: 0;
 }
 
 .rincon-stat-chip {
     spacing: 3px;
-    padding: 1px 0;
+    padding: 0;
 }
 
 .rincon-stats-tooltip {
-    background-color: #1c1c20;
+    background-color: #000000;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
     padding: 5px 8px;
@@ -160,7 +164,11 @@
 }
 
 .rincon-docker-chip {
-    spacing: 6px;
+    spacing: 0;
+}
+
+.rincon-docker-title-line {
+    spacing: 4px;
 }
 
 .rincon-docker-text {
@@ -211,13 +219,50 @@
     font-size: 9px;
 }
 
-.rincon-weather-button {
+.rincon-ports-bar-button {
     padding: 3px 5px;
     border-radius: 8px;
 }
 
+.rincon-ports-bar-chip {
+    spacing: 0;
+}
+
+.rincon-ports-bar-text {
+    spacing: 0;
+}
+
+.rincon-ports-bar-title-row {
+    spacing: 4px;
+}
+
+.rincon-ports-bar-logo {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.rincon-ports-bar-title {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.rincon-ports-bar-count {
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 9px;
+}
+
+.rincon-ports-bar-count-active {
+    color: #7ee787;
+    font-weight: 600;
+}
+
+.rincon-weather-button {
+    padding: 2px 4px;
+    border-radius: 8px;
+}
+
 .rincon-weather {
-    spacing: 5px;
+    spacing: 4px;
 }
 
 .rincon-weather-text {
@@ -244,8 +289,9 @@
    surface and explicit foreground colors for readability. */
 .rincon-docker-menu,
 .rincon-weather-menu,
+.rincon-ports-menu,
 .rincon-stats-menu {
-    background-color: #1c1c20;
+    background-color: #000000;
     background-gradient-direction: none;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 14px;
@@ -665,4 +711,181 @@
 .rincon-stats-hint {
     color: rgba(255, 255, 255, 0.45);
     font-size: 9px;
+}
+
+/* Ports panel */
+.rincon-ports-popup {
+    spacing: 8px;
+    color: #ffffff;
+    min-width: 408px;
+}
+
+.rincon-ports-header {
+    spacing: 3px;
+}
+
+.rincon-ports-popup-title-row {
+    spacing: 7px;
+}
+
+.rincon-ports-popup-icon {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.rincon-ports-title {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rincon-ports-summary {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 11px;
+}
+
+.rincon-ports-controls {
+    spacing: 6px;
+    padding-top: 2px;
+}
+
+.rincon-ports-filters {
+    spacing: 3px;
+}
+
+.rincon-ports-filter {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11px;
+}
+
+.rincon-ports-filter:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.rincon-ports-filter-active {
+    background-color: rgba(97, 114, 255, 0.38);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.rincon-ports-filter-active:hover {
+    background-color: rgba(97, 114, 255, 0.50);
+}
+
+.rincon-ports-refresh {
+    padding: 4px 6px;
+    border-radius: 7px;
+}
+
+.rincon-ports-refresh:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.rincon-ports-refresh-icon {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.rincon-ports-scroll {
+    padding: 0;
+    background-color: transparent;
+}
+
+.rincon-ports-rows {
+    spacing: 0;
+}
+
+.rincon-ports-row {
+    spacing: 8px;
+    padding: 5px 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.rincon-ports-info {
+    spacing: 1px;
+}
+
+.rincon-ports-line1 {
+    spacing: 6px;
+}
+
+.rincon-ports-port {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: monospace;
+}
+
+.rincon-ports-service {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background-color: rgba(108, 182, 255, 0.22);
+    color: #9ecbff;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.rincon-ports-service-data {
+    background-color: rgba(255, 209, 102, 0.18);
+    color: #ffd166;
+}
+
+.rincon-ports-detail {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+    font-family: monospace;
+}
+
+.rincon-ports-detail-docker {
+    color: #7ee787;
+}
+
+.rincon-ports-actions {
+    spacing: 4px;
+}
+
+.rincon-ports-action {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 11px;
+}
+
+.rincon-ports-action:hover {
+    background-color: rgba(255, 255, 255, 0.24);
+}
+
+.rincon-ports-action:active {
+    background-color: rgba(255, 255, 255, 0.34);
+}
+
+.rincon-ports-danger {
+    background-color: rgba(255, 95, 95, 0.28);
+}
+
+.rincon-ports-danger:hover {
+    background-color: rgba(255, 95, 95, 0.42);
+}
+
+.rincon-ports-locked,
+.rincon-ports-busy {
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 10px;
+    padding: 2px 4px;
+}
+
+.rincon-ports-empty {
+    color: rgba(255, 255, 255, 0.66);
+    font-size: 11px;
+}
+
+/* Icon + label content shared by row action buttons */
+.rincon-action-content {
+    spacing: 4px;
+}
+
+.rincon-action-icon {
+    color: #ffffff;
 }

@@ -3,9 +3,11 @@
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra desde
 el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla el
 reproductor activo (carátula, controles, ecualizador y volumen del sistema),
-muestra CPU, RAM, SWAP y disco con iconos y mini-barras, vigila Docker (contenedores
-activos, RAM y disco) con un panel para iniciar, detener y reiniciar contenedores
-y muestra el estado del clima local con ubicación seleccionable.
+muestra CPU, RAM y SWAP con iconos y mini-barras (el disco queda en el panel de
+consumos), vigila Docker (contenedores activos, RAM y disco) con un panel para
+iniciar, detener y reiniciar contenedores,
+vigila los puertos TCP en escucha con un panel para abrir, matar procesos o
+detener contenedores y muestra el estado del clima local con ubicación seleccionable.
 
 > Nombre provisional. UUID de la extensión: `rincon@felipe`.
 
@@ -111,7 +113,7 @@ solo recarga estilos CSS y el estado de la extensión.
 
 ### Probar cada fase
 
-Cada fase está etiquetada en Git (`fase-1` … `fase-9`). Para probar una
+Cada fase está etiquetada en Git (`fase-1` … `fase-10`). Para probar una
 fase concreta:
 
 ```bash
@@ -156,40 +158,61 @@ make dev
   altura. Las estadísticas se dividen en dos tarjetas (CPU+Disco y RAM+SWAP) con
   icono de disco duro, tooltip detallado al pasar el cursor y panel de consumos
   al hacer clic.
+- **F10**: el bloque `Puertos` muestra cuántos puertos TCP están en escucha. Al
+  hacer clic se abre un panel con filtro **Todos/Dev**, puerto, servicio conocido
+  (Vite, PostgreSQL, Redis…), proceso y PID, dirección de escucha y acciones para
+  abrir en el navegador, matar el proceso (primero `TERM` y luego `Forzar` con
+  `KILL` si sigue vivo) o detener el contenedor Docker que publica el puerto.
+  Además, el clima queda más angosto, las estadísticas vuelven a tres filas
+  conservando el panel de consumos, el icono de Docker queda junto a su texto, el
+  ecualizador y el volumen comparten una columna en el reproductor y la barra usa
+  fondo negro OLED con arrastre optimizado.
 
 Al terminar, vuelve a la rama principal: `git checkout main`.
 
 ## Uso
 
-La barra es una sola fila compacta, de altura similar al dock: a la izquierda el
-reproductor y el volumen del sistema; a la derecha las estadísticas apiladas,
+La barra es una sola fila compacta, de altura similar al dock y con fondo negro
+puro para pantallas OLED: a la izquierda el reproductor (con el ecualizador y el
+volumen en una columna lateral); a la derecha las estadísticas apiladas, Puertos,
 Docker y el clima.
 
-- Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento).
+- Arrastra la barra desde el asa `⠿` (solo el asa inicia el movimiento); el
+  movimiento se mantiene fluido porque los límites se calculan una sola vez al
+  empezar el arrastre y se pausan las animaciones de la barra.
 - **Reproductor**: muestra la carátula y el título del reproductor activo por
   MPRIS (Chrome, VLC, Spotify, etc.), una barra de progreso con duración (clic o
-  arrastre para adelantar/atrasar), los botones de anterior/siguiente con
-  triángulo y barra (`|◀`, `▶|`), reproducir/pausar y el volumen debajo de la
-  pista, con el ecualizador de píxeles a un lado ocupando toda la altura del
-  bloque. Si no hay reproductor, los controles y la barra quedan atenuados y
-  desactivados, la carátula muestra un icono musical y el ecualizador queda
-  quieto.
+  arrastre para adelantar/atrasar) y los botones de anterior/siguiente con
+  triángulo y barra (`|◀`, `▶|`) y reproducir/pausar. A la derecha hay una columna
+  con el ecualizador de píxeles arriba y el volumen debajo, lo que deja el
+  título y la barra de progreso más angostos. Si no hay reproductor, los
+  controles y la barra quedan atenuados y desactivados, la carátula muestra un
+  icono musical y el ecualizador queda quieto.
 - **Volumen del sistema**: icono de altavoz (clic para silenciar/activar) y barra
   arrastrable; los puntos de las barras de volumen y progreso crecen al pasar el
   cursor para mejorar la precisión. La rueda del ratón sobre el bloque sube o
   baja el volumen en pasos del 5 %. Usa Gvc, el mismo mezclador que GNOME Shell.
-- **CPU, RAM, SWAP y disco**: se agrupan en dos tarjetas, una con CPU y disco y
-  otra con RAM y SWAP, cada valor con icono y mini-barra de progreso. Se
-  actualizan cada 2 segundos leyendo `/proc/stat`, `/proc/meminfo` y el uso del
-  sistema de archivos raíz de forma asíncrona. La CPU es el porcentaje de uso
-  desde la lectura anterior, la RAM es la memoria usada
-  (`MemTotal - MemAvailable`), la SWAP es la swap usada
-  (`SwapTotal - SwapFree`) y el disco (con icono de disco duro) muestra el
-  porcentaje ocupado del sistema de archivos raíz. Al pasar el cursor sobre un
+- **CPU, RAM y SWAP**: se muestran en tres filas con icono y mini-barra de
+  progreso. Se actualizan cada 2 segundos leyendo `/proc/stat` y
+  `/proc/meminfo` de forma asíncrona. La CPU es el porcentaje de uso desde la
+  lectura anterior, la RAM es la memoria usada (`MemTotal - MemAvailable`) y la
+  SWAP es la swap usada (`SwapTotal - SwapFree`). Al pasar el cursor sobre un
   indicador aparece un tooltip con el detalle exacto (usado, total, porcentaje y
   libre o núcleos); al hacer clic se abre el panel **Consumos del sistema** con
-  tarjetas detalladas y barras grandes.
-- **Docker**: muestra el logotipo nuevo, el texto `Docker`, indicadores
+  tarjetas detalladas y barras grandes, que incluye además el disco (usado,
+  total y libre del sistema de archivos raíz) con icono de disco duro.
+- **Puertos**: muestra el icono de red junto a `Puertos` y el número de puertos
+  TCP en escucha (`ninguno`, `3 en uso`). Al hacer clic se abre un panel con
+  resumen, filtro **Todos/Dev** y lista de puertos con su servicio conocido
+  (Vite, Next.js, PostgreSQL, Redis…), proceso/PID o contenedor Docker, y la
+  dirección de escucha (`local`, `todas` o IP concreta). Cada fila permite
+  **Abrir** en el navegador los servicios web, **Matar** procesos propios
+  (`SIGTERM`; si tras una breve espera sigue vivo el botón cambia a **Forzar** para
+  `SIGKILL`) o **Detener** el contenedor que publica el puerto. Los procesos de
+  otros usuarios o del sistema aparecen como `requiere root` o `protegido`, y
+  los procesos críticos de GNOME/GNOME Shell nunca se pueden matar. Lee `ss
+  -ltnpH` de forma asíncrona cada 5 segundos y refresca al abrir el panel.
+- **Docker**: muestra el logotipo nuevo junto al texto `Docker`, indicadores
   luminosos con el número de contenedores encendidos (`activos`, hasta 8 luces
   y `+N`), y debajo la RAM usada y el espacio total en disco. Al hacer clic se
   abre un panel oscuro con el desglose de imágenes, contenedores, volúmenes y
@@ -246,6 +269,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 - **F9**: reproductor solo con título e iconos propios de anterior/siguiente,
   ecualizador a toda altura, estadísticas en dos tarjetas 2×2 con icono de disco
   duro, tooltips detallados y panel de consumos al hacer clic.
+- **F10**: bloque y panel de puertos TCP en escucha con etiquetas de servicios
+  conocidos, integración con Docker, apertura en navegador y kill seguro.
 
 ## Estructura
 
@@ -259,11 +284,13 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/rincon@felipe/schema
 | `statsPopup.js` | Panel de consumos detallados al hacer clic en las estadísticas. |
 | `docker.js` | Cliente y monitor asíncrono de Docker por socket Unix. |
 | `dockerPopup.js` | Panel de contenedores con filtro, estados y acciones. |
+| `ports.js` | Monitor asíncrono de puertos TCP en escucha con `ss` y kill seguro. |
+| `portsPopup.js` | Panel de puertos con filtros, apertura, kill y parada de Docker. |
 | `weather.js` | Clima actual vía Open-Meteo y ubicación por IP o manual. |
 | `weatherPopup.js` | Buscador de ubicación del clima (geocodificación Open-Meteo). |
 | `searchEntry.js` | Campo de búsqueda estandarizado con icono de lupa y botón para limpiar. |
 | `icons/` | Iconos SVG propios (CPU, RAM, SWAP, disco, Docker nuevo y clima a color). |
 | `icons/weather/` | Iconos SVG a color del clima (sol, luna, nubes, lluvia, etc.). |
 | `schemas/` | Esquema GSettings de la extensión. |
-| `stylesheet.css` | Estilos de la barra y de los paneles de Docker, clima y consumos. |
+| `stylesheet.css` | Estilos de la barra y de los paneles de Puertos, Docker, clima y consumos. |
 | `install.sh` | Instalación local para pruebas. |

@@ -315,6 +315,7 @@ export class DockerMonitor {
         this._refreshing = false;
         this._refreshPending = false;
         this._lastDfAt = 0;
+        this._publishedPorts = new Map();
         this._disk = {images: 0, containers: 0, volumes: 0, buildCache: 0, total: 0};
         this._state = {
             available: false,
@@ -338,6 +339,13 @@ export class DockerMonitor {
 
     get state() {
         return this._state;
+    }
+
+    /**
+     * Running containers' published TCP ports: public port -> container info.
+     */
+    get publishedPorts() {
+        return this._publishedPorts;
     }
 
     async refresh() {
@@ -406,6 +414,28 @@ export class DockerMonitor {
                 return a.name.localeCompare(b.name);
             });
 
+            const publishedPorts = new Map();
+            for (const item of containers) {
+                if (item.State !== 'running')
+                    continue;
+                const name = (item.Names?.[0] ?? '').replace(/^\//, '');
+                const labels = item.Labels ?? {};
+                for (const mapping of item.Ports ?? []) {
+                    const publicPort = Number(mapping.PublicPort);
+                    if (!mapping.PublicPort || !Number.isInteger(publicPort))
+                        continue;
+                    if (mapping.Type && mapping.Type !== 'tcp')
+                        continue;
+                    publishedPorts.set(publicPort, {
+                        id: item.Id,
+                        name,
+                        project: labels['com.docker.compose.project'] ?? '',
+                        image: item.Image ?? '',
+                    });
+                }
+            }
+            this._publishedPorts = publishedPorts;
+
             const activeCount = formatted.filter(item => item.running).length;
             const memoryBytes = formatted.reduce((sum, item) => sum + item.memoryBytes, 0);
 
@@ -421,6 +451,7 @@ export class DockerMonitor {
         } catch {
             if (this._destroyed)
                 return;
+            this._publishedPorts = new Map();
             this._state = {
                 available: false,
                 activeCount: 0,
