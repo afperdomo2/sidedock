@@ -3,7 +3,7 @@
 [![CI](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afperdomo2/sidedock/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/afperdomo2/sidedock?display_name=tag&sort=semver)](https://github.com/afperdomo2/sidedock/releases)
 [![Cobertura](https://img.shields.io/badge/cobertura-src%2Flib_%E2%89%A590%25-brightgreen)](CONTRIBUTING.md)
-[![Licencia](https://img.shields.io/badge/licencia-por%20definir-orange)](#-licencia)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
 Barra flotante para GNOME Shell, pensada para Ubuntu en Wayland. Se arrastra
 desde el asa `⠿`, recuerda su posición, se oculta en pantalla completa, controla
@@ -563,5 +563,7 @@ GSettings, `install.sh`, ShellCheck, ESLint, tests con cobertura sobre
 
 ## 📄 Licencia
 
-El repositorio todavía no incluye un archivo de licencia; la licencia está por
-definir. Si necesitas reutilizar el código, abre un issue para aclararlo antes.
+Este proyecto se distribuye bajo la licencia [MIT](LICENSE). Puedes usarlo,
+copiarlo, modificarlo, fusionarlo, publicarlo, distribuirlo, sublicenciarlo y
+venderlo sin restricciones, siempre que conserves el aviso de copyright y la
+licencia. El software se entrega "tal cual", sin garantías.

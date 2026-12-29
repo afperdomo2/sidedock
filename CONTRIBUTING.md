@@ -199,6 +199,5 @@ partir de ahí el proceso es automático.
 
 ## 📄 Licencia
 
-El repositorio aún no incluye un archivo de licencia; hasta que se defina, no
-se asume permiso de redistribución más allá de lo que permita la legislación
-aplicable. Si necesitas reutilizar el código, abre un issue para aclararlo.
+El proyecto se distribuye bajo la licencia [MIT](LICENSE). Al contribuir
+aceptas que tus cambios se publiquen bajo esa misma licencia.
